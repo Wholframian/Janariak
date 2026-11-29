@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronDown, Plus, Search } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useCategories, type Category } from '@/features/catalog/api'
+import { useCatalog } from '@/features/catalog/useCatalogSearch'
 import { useMembers, useProfile, type HouseholdMember } from '@/features/household/api'
-import { fetchCatalog, fetchList, type CatalogIngredient, itemCategoryId, itemIcon, itemKey, itemName, type ListItem } from './api'
+import { fetchList, type CatalogIngredient, itemCategoryId, itemIcon, itemKey, itemName, type ListItem } from './api'
 import { useAddItem, useListItems, useListRealtime, useToggleItem } from './hooks'
 import { ItemTile } from './ItemTile'
 import { AddItemSheet } from './AddItemSheet'
@@ -79,7 +80,7 @@ export function ListPage() {
   const { listId = '' } = useParams()
   const list = useQuery({ queryKey: ['list', listId], queryFn: () => fetchList(listId) })
   const items = useListItems(listId)
-  const { data: catalogData } = useQuery({ queryKey: ['catalog'], queryFn: fetchCatalog, staleTime: 10 * 60_000 })
+  const { data: catalogData } = useCatalog()
   const { data: categoryList = [], isPending: categoriesPending } = useCategories()
   const { data: profile } = useProfile()
   const { data: members = [] } = useMembers(list.data?.household_id)
@@ -225,13 +226,16 @@ export function ListPage() {
         </Section>
       )}
 
+      {catalogGroups.length > 0 && (
+        <p className="-mb-2 text-xs text-stone-500">Toca una sección para ver sus productos, o busca en «Necesito…».</p>
+      )}
       {catalogGroups.map(({ category, ings }) => (
         <Section
           key={category.id}
-          id={`cat:${category.id}`}
-          title={category.name}
+          id={`open:cat:${category.id}`}
+          title={`${category.name} · ${ings.length}`}
           dot={category.color}
-          collapsed={collapsed.has(`cat:${category.id}`)}
+          collapsed={!collapsed.has(`open:cat:${category.id}`)}
           onToggle={toggleSection}
         >
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
