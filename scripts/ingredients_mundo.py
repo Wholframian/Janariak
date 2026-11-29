@@ -65,6 +65,9 @@ MUNDO = [
  ("Chucrut",D,"bote",0,["sauerkraut"],"🥬"),
  ("Queso gruyère",L,"g",0,["gruyere","emmental"],"🧀"),
  ("Carne picada de cordero",C,"g",0,["cordero picado"],"🥩"),
+ # Repostería
+ ("Cuajada en polvo",D,"paquete",0,["sobres de cuajada","royal cuajada"],"🍮"),
+ ("Caramelo líquido",D,"bote",0,["caramelo para flan"],"🍯"),
 ]
 
 

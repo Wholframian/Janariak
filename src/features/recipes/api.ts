@@ -18,6 +18,9 @@ export interface RecipeSummary {
   emoji: string | null
   visibility: Visibility
   difficulty: Difficulty | null
+  /** Solo en el listado: para buscar por descripción e ingredientes. */
+  description?: string | null
+  recipe_ingredients?: { ingredient: { name: string } | null }[]
 }
 
 export interface RecipeIngredient {
@@ -69,9 +72,13 @@ const SUMMARY = 'id, title, image_path, servings, prep_minutes, cook_minutes, ta
 
 /** Todas las recetas visibles (las tuyas, las de tu hogar y el recetario). Se filtran en el móvil. */
 export async function fetchRecipes(): Promise<RecipeSummary[]> {
-  const { data, error } = await supabase.from('recipes').select(SUMMARY).order('title').limit(1000)
+  const { data, error } = await supabase
+    .from('recipes')
+    .select(`${SUMMARY}, description, recipe_ingredients(ingredient:ingredients(name))`)
+    .order('title')
+    .limit(2000)
   if (error) throw error
-  return data as RecipeSummary[]
+  return data as unknown as RecipeSummary[]
 }
 
 export async function copyRecipe(id: string): Promise<string> {
