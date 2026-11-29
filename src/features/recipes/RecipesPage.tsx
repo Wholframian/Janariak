@@ -1,9 +1,9 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Blend, CookingPot, Plus, Search, Sparkles, X } from 'lucide-react'
+import { ArrowDownUp, Blend, Clock, CookingPot, Gauge, Plus, Search, Sparkles, X } from 'lucide-react'
 import { useProfile } from '@/features/household/api'
-import { fetchRecipes, type Method } from './api'
+import { DIFFICULTY_LABEL, fetchRecipes, totalMinutes, type Difficulty, type Method } from './api'
 import { RecipeCard, RecipeCardSkeleton } from './RecipeCard'
 import { SuggestionsView } from './SuggestionsView'
 
@@ -14,6 +14,27 @@ const TABS: { key: Tab; label: string; icon: typeof Blend }[] = [
   { key: 'sugerencias', label: '¿Qué cocino?', icon: Sparkles },
 ]
 const MINE = '__mias__'
+const TIMES = [
+  { key: 'all', label: 'Cualquier tiempo', test: () => true },
+  { key: '20', label: 'Hasta 20 min', test: (m: number) => m > 0 && m <= 20 },
+  { key: '45', label: 'Hasta 45 min', test: (m: number) => m > 0 && m <= 45 },
+  { key: '60', label: 'Hasta 1 h', test: (m: number) => m > 0 && m <= 60 },
+  { key: 'more', label: 'Más de 1 h', test: (m: number) => m > 60 },
+] as const
+type TimeKey = (typeof TIMES)[number]['key']
+const SORTS = [
+  { key: 'az', label: 'A–Z' },
+  { key: 'fast', label: 'Más rápidas' },
+  { key: 'easy', label: 'Más fáciles' },
+] as const
+type SortKey = (typeof SORTS)[number]['key']
+const DIFF_ORDER: Record<Difficulty, number> = { easy: 0, medium: 1, hard: 2 }
+const DIFFS: Difficulty[] = ['easy', 'medium', 'hard']
+const DIFF_TONE: Record<Difficulty, string> = {
+  easy: 'bg-emerald-600 text-white',
+  medium: 'bg-amber-500 text-white',
+  hard: 'bg-rose-600 text-white',
+}
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 export function RecipesPage() {
@@ -22,6 +43,9 @@ export function RecipesPage() {
   const tab: Tab = ver === 'sugerencias' || ver === 'thermomix' ? ver : 'cocina'
   const [q, setQ] = useState('')
   const [chip, setChip] = useState<string | null>(null)
+  const [diff, setDiff] = useState<Difficulty | null>(null)
+  const [time, setTime] = useState<TimeKey>('all')
+  const [sort, setSort] = useState<SortKey>('az')
   const deferredQ = useDeferredValue(q)
   const { data: profile } = useProfile()
   const navigate = useNavigate()
@@ -39,9 +63,23 @@ export function RecipesPage() {
     const term = norm(deferredQ.trim())
     return ofMethod
       .filter((r) => (chip === MINE ? r.owner_id === profile?.id : !chip || r.tags.includes(chip)))
+      .filter((r) => !diff || r.difficulty === diff)
+      .filter((r) => TIMES.find((t) => t.key === time)!.test(totalMinutes(r)))
       .filter((r) => !term || norm(r.title).includes(term) || r.tags.some((t) => norm(t).includes(term)))
-      .sort((a, b) => Number(b.owner_id === profile?.id) - Number(a.owner_id === profile?.id) || a.title.localeCompare(b.title, 'es'))
-  }, [ofMethod, chip, deferredQ, profile?.id])
+      .sort((a, b) => {
+        if (sort === 'fast') return (totalMinutes(a) || 999) - (totalMinutes(b) || 999) || a.title.localeCompare(b.title, 'es')
+        if (sort === 'easy')
+          return DIFF_ORDER[a.difficulty ?? 'medium'] - DIFF_ORDER[b.difficulty ?? 'medium'] || totalMinutes(a) - totalMinutes(b)
+        return Number(b.owner_id === profile?.id) - Number(a.owner_id === profile?.id) || a.title.localeCompare(b.title, 'es')
+      })
+  }, [ofMethod, chip, diff, time, sort, deferredQ, profile?.id])
+  const filtered = !!(chip || diff || time !== 'all' || q)
+  const clearAll = () => {
+    setChip(null)
+    setDiff(null)
+    setTime('all')
+    setQ('')
+  }
 
   const selectTab = (key: Tab) => {
     setChip(null)
@@ -99,6 +137,58 @@ export function RecipesPage() {
               </button>
             )}
           </label>
+
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Dificultad, tiempo y orden">
+            <div className="flex rounded-full bg-white p-0.5 ring-1 ring-stone-200" role="group" aria-label="Dificultad">
+              <Gauge className="mx-1.5 size-4 self-center text-stone-400" aria-hidden />
+              {DIFFS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={diff === d}
+                  onClick={() => setDiff(diff === d ? null : d)}
+                  className={`rounded-full px-3 py-1 text-sm font-medium transition active:scale-95 ${diff === d ? DIFF_TONE[d] : 'text-stone-600 hover:bg-stone-100'}`}
+                >
+                  {DIFFICULTY_LABEL[d]}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-1 rounded-full bg-white py-0.5 pl-2.5 pr-1 ring-1 ring-stone-200">
+              <Clock className="size-4 text-stone-400" aria-hidden />
+              <select
+                value={time}
+                onChange={(e) => setTime(e.target.value as TimeKey)}
+                className={`bg-transparent py-1 pr-1 text-sm font-medium outline-none ${time !== 'all' ? 'text-brand-800' : 'text-stone-600'}`}
+                aria-label="Tiempo total"
+              >
+                {TIMES.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1 rounded-full bg-white py-0.5 pl-2.5 pr-1 ring-1 ring-stone-200">
+              <ArrowDownUp className="size-4 text-stone-400" aria-hidden />
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                className="bg-transparent py-1 pr-1 text-sm font-medium text-stone-600 outline-none"
+                aria-label="Ordenar"
+              >
+                {SORTS.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {filtered && (
+              <button type="button" onClick={clearAll} className="ml-auto flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-medium text-stone-500 hover:bg-stone-200">
+                <X className="size-4" aria-hidden /> Quitar filtros
+              </button>
+            )}
+          </div>
 
           {tags.length > 0 && (
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:-mx-8 md:px-8" role="group" aria-label="Filtrar">
