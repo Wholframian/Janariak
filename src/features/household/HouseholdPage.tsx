@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Check, Copy, Share2, UserPlus } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { appUrl } from '@/lib/supabase'
+import { PushCard } from '@/features/notifications/PushCard'
 import { createInvite, fetchHousehold, useProfile } from './api'
 
 export function HouseholdPage() {
@@ -47,6 +48,8 @@ export function HouseholdPage() {
           ))}
         </ul>
       </div>
+
+      <PushCard />
 
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
         <p className="text-sm text-stone-600">

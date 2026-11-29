@@ -14,6 +14,7 @@ on:
     paths:
       - supabase/migrations/**
       - supabase/seed.sql
+      - supabase/functions/**
       - .github/workflows/db-migrate.yml
   workflow_dispatch:
 
@@ -96,3 +97,25 @@ jobs:
         # `db push --include-seed` no vuelve a ejecutar un seed que ya se cargó una vez aunque cambie
         # (solo actualiza su hash), así que lo cargamos siempre con psql. Es idempotente.
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -q -1 -f supabase/seed.sql
+      - name: Configurar avisos (dirección de la función)
+        if: steps.secrets.outputs.ready == 'true'
+        run: >-
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c
+          "insert into private.app_config (key, value) values ('notify_url', 'https://${PROJECT_REF}.supabase.co/functions/v1/notify')
+          on conflict (key) do update set value = excluded.value"
+      - name: Claves de avisos VAPID (solo la primera vez)
+        if: steps.secrets.outputs.ready == 'true'
+        # Se generan aquí y van directas a los secretos de Supabase: nunca se muestran ni se guardan en el repo.
+        run: |
+          if supabase secrets list --project-ref "$PROJECT_REF" | grep -q VAPID_PRIVATE_KEY; then
+            echo "Las claves VAPID ya existen."
+          else
+            keys=$(npx --yes web-push@3.6.7 generate-vapid-keys --json)
+            pub=$(jq -r .publicKey <<<"$keys"); priv=$(jq -r .privateKey <<<"$keys")
+            echo "::add-mask::$priv"
+            supabase secrets set --project-ref "$PROJECT_REF" "VAPID_PUBLIC_KEY=$pub" "VAPID_PRIVATE_KEY=$priv" > /dev/null
+            echo "Claves VAPID creadas."
+          fi
+      - name: Desplegar la función de avisos
+        if: steps.secrets.outputs.ready == 'true'
+        run: supabase functions deploy notify --project-ref "$PROJECT_REF" --no-verify-jwt --use-api

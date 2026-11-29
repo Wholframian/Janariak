@@ -37,6 +37,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: `${base}index.html`,
+        importScripts: ['push-handler.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       },
     }),
