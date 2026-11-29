@@ -183,6 +183,44 @@ begin
   assert (select name from public.search_ingredients('champinon', v_hid) limit 1) = 'Champiñones', 'Ignora acentos';
 end $$;
 
+-- 8b. save_recipe: crear y editar una receta completa --------------------
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+declare v_id uuid; v_tom uuid; v_ajo uuid;
+begin
+  select id into v_tom from public.ingredients where name = 'Tomate' and household_id is null;
+  select id into v_ajo from public.ingredients where name = 'Ajo' and household_id is null;
+  v_id := public.save_recipe(null, jsonb_build_object(
+    'title', ' Salsa de tomate ', 'servings', 2, 'cook_minutes', 20,
+    'ingredients', jsonb_build_array(
+      jsonb_build_object('ingredient_id', v_tom, 'quantity', 4, 'unit_code', 'ud'),
+      jsonb_build_object('ingredient_id', v_ajo, 'quantity', 1, 'unit_code', 'diente', 'is_optional', true)),
+    'steps', jsonb_build_array(
+      jsonb_build_object('instruction', 'Picar el ajo'),
+      jsonb_build_object('instruction', '  '),
+      jsonb_build_object('instruction', 'Sofreír y añadir el tomate', 'duration_seconds', 900))));
+  assert (select title from public.recipes where id = v_id) = 'Salsa de tomate', 'título recortado';
+  assert (select household_id from public.recipes where id = v_id) = current_setting('test.ana_hid')::uuid,
+         'la receta va al hogar por defecto';
+  assert (select count(*) from public.recipe_ingredients where recipe_id = v_id) = 2, '2 ingredientes';
+  assert (select array_agg(position order by position) from public.recipe_steps where recipe_id = v_id) = '{1,2}',
+         'pasos vacíos descartados y numerados';
+  perform public.save_recipe(v_id, jsonb_build_object('title', 'Salsa rápida', 'servings', 3,
+    'ingredients', jsonb_build_array(jsonb_build_object('ingredient_id', v_tom, 'quantity', 6, 'unit_code', 'ud')),
+    'steps', jsonb_build_array(jsonb_build_object('instruction', 'Triturar'))));
+  assert (select servings from public.recipes where id = v_id) = 3, 'raciones editadas';
+  assert (select count(*) from public.recipe_ingredients where recipe_id = v_id) = 1, 'ingredientes reemplazados';
+  assert (select count(*) from public.recipe_steps where recipe_id = v_id) = 1, 'pasos reemplazados';
+  begin
+    perform public.save_recipe(null, '{"title": ""}');
+    assert false, 'sin título debería fallar';
+  exception when raise_exception then
+    assert sqlerrm = 'La receta necesita un título', sqlerrm;
+  end;
+  delete from public.recipes where id = v_id;
+end $$;
+
 -- 9. Aislamiento: Bruno no ve nada de Ana --------------------------------
 reset role;
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000b'); end $$;
@@ -204,6 +242,12 @@ begin
     assert false, 'Bruno no debería poder añadir artículos a la lista de Ana';
   exception when raise_exception then
     assert sqlerrm = 'Lista no encontrada', sqlerrm;
+  end;
+  begin
+    perform public.save_recipe(v_r, '{"title": "Robada"}');
+    assert false, 'Bruno no debería poder editar la receta de Ana';
+  exception when raise_exception then
+    assert sqlerrm = 'Receta no encontrada', sqlerrm;
   end;
   update public.list_items set is_checked = false where list_id = v_list;
   begin

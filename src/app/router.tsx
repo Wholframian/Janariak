@@ -6,6 +6,9 @@ import { ListsPage } from '@/features/lists/ListsPage'
 import { ListPage } from '@/features/lists/ListPage'
 import { HouseholdPage } from '@/features/household/HouseholdPage'
 import { InvitePage } from '@/features/household/InvitePage'
+import { RecipesPage } from '@/features/recipes/RecipesPage'
+import { RecipePage } from '@/features/recipes/RecipePage'
+import { RecipeEditPage } from '@/features/recipes/RecipeEditPage'
 import { ComingSoon } from '@/pages/ComingSoon'
 import { NotFound } from '@/pages/NotFound'
 
@@ -22,14 +25,10 @@ export const router = createBrowserRouter(
             { path: 'listas/:listId', element: <ListPage /> },
             { path: 'hogar', element: <HouseholdPage /> },
             { path: 'invitacion/:code', element: <InvitePage /> },
-            {
-              path: 'recetas',
-              element: (
-                <ComingSoon title="Recetas">
-                  Aquí verás tus recetas, cuánto te falta de cada una y el botón para añadirlo a la lista (Fase 3).
-                </ComingSoon>
-              ),
-            },
+            { path: 'recetas', element: <RecipesPage /> },
+            { path: 'recetas/nueva', element: <RecipeEditPage /> },
+            { path: 'recetas/:recipeId', element: <RecipePage /> },
+            { path: 'recetas/:recipeId/editar', element: <RecipeEditPage /> },
             {
               path: 'despensa',
               element: (
