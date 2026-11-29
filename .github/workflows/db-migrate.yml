@@ -46,6 +46,14 @@ jobs:
             echo "::warning::$msg"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
+            # Quita espacios o saltos de línea que se cuelan al pegar
+            tok=$(printf '%s' "$SUPABASE_ACCESS_TOKEN" | tr -d '[:space:]')
+            echo "::add-mask::$tok"
+            echo "SUPABASE_ACCESS_TOKEN=$tok" >> "$GITHUB_ENV"
+            case "$tok" in
+              sbp_*) echo "Token: formato correcto (sbp_…, ${#tok} caracteres)" ;;
+              *) echo "::error::SUPABASE_ACCESS_TOKEN no es un token personal de Supabase: debe empezar por sbp_ (empieza por '${tok:0:3}', ${#tok} caracteres). Créalo en https://supabase.com/dashboard/account/tokens"; exit 1 ;;
+            esac
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
@@ -54,13 +62,33 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         with:
           version: 3.4.0
+      - name: Obtener la conexión IPv4 (pooler de Supabase)
+        # Los runners de GitHub no tienen IPv6 y la conexión directa de Supabase solo usa IPv6,
+        # así que se usa el pooler en modo sesión (puerto 5432), que sirve para migraciones.
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          api() { curl -sS -o /tmp/resp -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com$1"; }
+          code=$(api "/v1/projects/$PROJECT_REF/config/database/pooler")
+          if [ "$code" != 200 ]; then
+            echo "::error::Supabase respondió $code al leer el pooler: $(head -c 300 /tmp/resp)"
+            echo "Comprobación del token con /v1/projects/$PROJECT_REF: $(api "/v1/projects/$PROJECT_REF")"
+            exit 1
+          fi
+          cfg=$(cat /tmp/resp)
+          entry=$(echo "$cfg" | jq -c '[.[] | select(.database_type == "PRIMARY")][0] // .[0]')
+          user=$(echo "$entry" | jq -r .db_user); host=$(echo "$entry" | jq -r .db_host); name=$(echo "$entry" | jq -r .db_name)
+          pass=$(jq -rn --arg p "$SUPABASE_DB_PASSWORD" '$p|@uri')
+          url="postgresql://${user}:${pass}@${host}:5432/${name}"
+          echo "::add-mask::$pass"; echo "::add-mask::$url"
+          echo "Pooler: $host"
+          echo "DB_URL=$url" >> "$GITHUB_ENV"
       - name: Marcar como aplicadas las migraciones instaladas a mano
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase migration repair --status applied $BASELINE --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
+        run: supabase migration repair --status applied $BASELINE --remote="$DB_URL" --yes
       - name: Migraciones pendientes
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase migration list --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" || true
+        run: supabase migration list --remote="$DB_URL" || true
       - name: Aplicar migraciones pendientes y semillas
         if: steps.secrets.outputs.ready == 'true'
         # El seed es idempotente, así que se puede volver a cargar sin duplicar nada.
-        run: supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --include-seed --skip-vault --yes
+        run: supabase db push --remote="$DB_URL" --include-seed --skip-vault --yes
