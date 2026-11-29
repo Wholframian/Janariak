@@ -59,9 +59,14 @@ jobs:
         # así que se usa el pooler en modo sesión (puerto 5432), que sirve para migraciones.
         if: steps.secrets.outputs.ready == 'true'
         run: |
-          cfg=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler") || {
-            echo "::error::No se pudo leer la configuración del pooler. ¿Tiene el token el permiso database_pooling_config_read?"; exit 1; }
+          api() { curl -sS -o /tmp/resp -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com$1"; }
+          code=$(api "/v1/projects/$PROJECT_REF/config/database/pooler")
+          if [ "$code" != 200 ]; then
+            echo "::error::Supabase respondió $code al leer el pooler: $(head -c 300 /tmp/resp)"
+            echo "Comprobación del token con /v1/projects/$PROJECT_REF: $(api "/v1/projects/$PROJECT_REF")"
+            exit 1
+          fi
+          cfg=$(cat /tmp/resp)
           entry=$(echo "$cfg" | jq -c '[.[] | select(.database_type == "PRIMARY")][0] // .[0]')
           user=$(echo "$entry" | jq -r .db_user); host=$(echo "$entry" | jq -r .db_host); name=$(echo "$entry" | jq -r .db_name)
           pass=$(jq -rn --arg p "$SUPABASE_DB_PASSWORD" '$p|@uri')
