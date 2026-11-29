@@ -367,6 +367,11 @@ ing = [
  ("Espinacas congeladas",Z,"paquete",0,[]),
  ("Pan congelado",Z,"paquete",0,["barra para hornear"]),
 ]
+# Catálogo ampliado de supermercado (bebidas, hogar, bebé, mascotas…)
+import os as _os
+sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from ingredients_supermercado import extend
+extend(ing, EMOJI, cats)
 q=lambda s:"'"+s.replace("'","''")+"'"
 out=["-- Janariak · datos semilla: categorías, unidades y catálogo global de ingredientes",
      "-- Idempotente: se puede ejecutar varias veces.",""]

@@ -159,6 +159,28 @@ begin
     'Los 3 tomates deberían estar en la despensa';
 end $$;
 
+-- 6b. Lo escrito a mano también entra en la despensa ----------------------
+do $$
+declare v_list uuid := current_setting('test.ana_list')::uuid; v_hid uuid := current_setting('test.ana_hid')::uuid;
+  v_a uuid; v_b uuid; v_ing uuid;
+begin
+  insert into public.list_items (list_id, custom_name, quantity, unit_code)
+  values (v_list, 'Cosa rara de prueba', 2, 'ud') returning id into v_a;
+  insert into public.list_items (list_id, custom_name) values (v_list, 'monsters') returning id into v_b;
+  update public.list_items set is_checked = true where id in (v_a, v_b);
+
+  select ingredient_id into v_ing from public.list_items where id = v_a;
+  assert v_ing is not null, 'El artículo libre debería quedar enlazado a un producto';
+  assert (select household_id from public.ingredients where id = v_ing) = v_hid, 'Se crea como producto del hogar';
+  assert (select quantity from public.pantry_items where household_id = v_hid and ingredient_id = v_ing) = 2,
+    'El artículo libre debería entrar en la despensa';
+
+  select ingredient_id into v_ing from public.list_items where id = v_b;
+  assert (select name from public.ingredients where id = v_ing) = 'Monster', '«monsters» debería reconocerse como Monster';
+  assert exists (select 1 from public.pantry_items where household_id = v_hid and ingredient_id = v_ing),
+    'Monster debería estar en la despensa';
+end $$;
+
 -- 7. Dirección B: sugerencias --------------------------------------------
 do $$
 declare v_hid uuid := current_setting('test.ana_hid')::uuid; s record;

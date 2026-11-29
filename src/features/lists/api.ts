@@ -144,10 +144,18 @@ export interface CatalogIngredient {
 
 /** Catálogo completo visible para el hogar (común + propios). */
 export async function fetchCatalog(): Promise<CatalogIngredient[]> {
-  const { data, error } = await supabase
-    .from('ingredients')
-    .select('id, name, icon, category_id, default_unit')
-    .order('name')
-  if (error) throw error
-  return data as CatalogIngredient[]
+  // El servidor devuelve como mucho 1000 filas por consulta: se pide por páginas
+  const PAGE = 1000
+  const out: CatalogIngredient[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('ingredients')
+      .select('id, name, icon, category_id, default_unit')
+      .order('name')
+      .order('id')
+      .range(from, from + PAGE - 1)
+    if (error) throw error
+    out.push(...(data as CatalogIngredient[]))
+    if (data.length < PAGE) return out
+  }
 }
