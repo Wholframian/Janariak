@@ -54,13 +54,28 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         with:
           version: 3.4.0
+      - name: Obtener la conexión IPv4 (pooler de Supabase)
+        # Los runners de GitHub no tienen IPv6 y la conexión directa de Supabase solo usa IPv6,
+        # así que se usa el pooler en modo sesión (puerto 5432), que sirve para migraciones.
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          cfg=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler") || {
+            echo "::error::No se pudo leer la configuración del pooler. ¿Tiene el token el permiso database_pooling_config_read?"; exit 1; }
+          entry=$(echo "$cfg" | jq -c '[.[] | select(.database_type == "PRIMARY")][0] // .[0]')
+          user=$(echo "$entry" | jq -r .db_user); host=$(echo "$entry" | jq -r .db_host); name=$(echo "$entry" | jq -r .db_name)
+          pass=$(jq -rn --arg p "$SUPABASE_DB_PASSWORD" '$p|@uri')
+          url="postgresql://${user}:${pass}@${host}:5432/${name}"
+          echo "::add-mask::$pass"; echo "::add-mask::$url"
+          echo "Pooler: $host"
+          echo "DB_URL=$url" >> "$GITHUB_ENV"
       - name: Marcar como aplicadas las migraciones instaladas a mano
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase migration repair --status applied $BASELINE --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
+        run: supabase migration repair --status applied $BASELINE --remote="$DB_URL" --yes
       - name: Migraciones pendientes
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase migration list --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" || true
+        run: supabase migration list --remote="$DB_URL" || true
       - name: Aplicar migraciones pendientes y semillas
         if: steps.secrets.outputs.ready == 'true'
         # El seed es idempotente, así que se puede volver a cargar sin duplicar nada.
-        run: supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --include-seed --skip-vault --yes
+        run: supabase db push --remote="$DB_URL" --include-seed --skip-vault --yes
