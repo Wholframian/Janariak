@@ -372,6 +372,8 @@ import os as _os
 sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from ingredients_supermercado import extend
 extend(ing, EMOJI, cats)
+from ingredients_mundo import extend_mundo
+extend_mundo(ing, EMOJI)
 q=lambda s:"'"+s.replace("'","''")+"'"
 out=["-- Janariak · datos semilla: categorías, unidades y catálogo global de ingredientes",
      "-- Idempotente: se puede ejecutar varias veces.",""]
@@ -404,12 +406,14 @@ from recipes_cocina import COCINA
 from recipes_thermomix import THERMOMIX
 from recipes_cocina2 import COCINA2
 from recipes_thermomix2 import THERMOMIX2
+from recipes_mundo_cocina import MUNDO_COCINA
+from recipes_mundo_thermomix import MUNDO_THERMOMIX
 names={n for n,*_ in ing}
 num=lambda v:"null" if v is None else (str(int(v)) if float(v).is_integer() else str(v))
 nul=lambda v:"null" if v in (None,"") else q(str(v))
 rid=lambda t:f"md5('janariak:' || {q(t)})::uuid"
-recipes=[("cocina",r,[dict(text=a,sec=b,temp=None,vel=None,rev=False,tech=None) for a,b in r["st"]]) for r in COCINA+COCINA2]+\
-        [("thermomix",r,r["st"]) for r in THERMOMIX+THERMOMIX2]
+recipes=[("cocina",r,[dict(text=a,sec=b,temp=None,vel=None,rev=False,tech=None) for a,b in r["st"]]) for r in COCINA+COCINA2+MUNDO_COCINA]+\
+        [("thermomix",r,r["st"]) for r in THERMOMIX+THERMOMIX2+MUNDO_THERMOMIX]
 R=[];RI=[];RS=[]
 for method,r,steps in recipes:
   tags="array["+",".join(q(t) for t in r["tags"])+"]::text[]"
