@@ -88,7 +88,11 @@ jobs:
       - name: Migraciones pendientes
         if: steps.secrets.outputs.ready == 'true'
         run: supabase migration list --remote="$DB_URL" || true
-      - name: Aplicar migraciones pendientes y semillas
+      - name: Aplicar migraciones pendientes
         if: steps.secrets.outputs.ready == 'true'
-        # El seed es idempotente, así que se puede volver a cargar sin duplicar nada.
-        run: supabase db push --remote="$DB_URL" --include-seed --skip-vault --yes
+        run: supabase db push --remote="$DB_URL" --skip-vault --yes
+      - name: Cargar datos semilla (catálogo y recetario)
+        if: steps.secrets.outputs.ready == 'true'
+        # `db push --include-seed` no vuelve a ejecutar un seed que ya se cargó una vez aunque cambie
+        # (solo actualiza su hash), así que lo cargamos siempre con psql. Es idempotente.
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -q -1 -f supabase/seed.sql
