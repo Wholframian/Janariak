@@ -369,6 +369,24 @@ do $$ begin
   assert (select count(*) from public.push_subscriptions) = 0, 'Bruno no ve las suscripciones de Ana';
 end $$;
 
+
+-- 12. Borrar usuarios desde el panel
+reset role;
+do $$
+declare v_uid uuid := gen_random_uuid(); v_hid uuid; v_other uuid;
+begin
+  insert into auth.users (id, email) values (v_uid, 'borrar@test.local');
+  select default_household_id into v_hid from public.profiles where id = v_uid;
+  if v_hid is null then raise exception 'sin hogar por defecto'; end if;
+  insert into public.household_invites (household_id, created_by) values (v_hid, v_uid);
+  -- Un hogar compartido con otra persona no debe desaparecer.
+  select id into v_other from public.households where created_by <> v_uid limit 1;
+  insert into public.household_members (household_id, user_id, role) values (v_other, v_uid, 'member');
+  delete from auth.users where id = v_uid;
+  if exists (select 1 from public.households where id = v_hid) then raise exception 'el hogar vacío no se borró'; end if;
+  if not exists (select 1 from public.households where id = v_other) then raise exception 'se borró un hogar compartido'; end if;
+end $$;
+
 reset role;
 \echo 'OK: todas las pruebas de base de datos han pasado'
 rollback;
