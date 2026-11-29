@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDownUp, Blend, Clock, CookingPot, Gauge, Plus, Search, Sparkles, X } from 'lucide-react'
+import { ArrowDownUp, Blend, Clock, CookingPot, Gauge, Globe, Plus, Search, Sparkles, X } from 'lucide-react'
 import { useProfile } from '@/features/household/api'
 import { DIFFICULTY_LABEL, fetchRecipes, totalMinutes, type Difficulty, type Method } from './api'
 import { RecipeCard, RecipeCardSkeleton } from './RecipeCard'
@@ -35,6 +35,14 @@ const DIFF_TONE: Record<Difficulty, string> = {
   medium: 'bg-amber-500 text-white',
   hard: 'bg-rose-600 text-white',
 }
+// Etiquetas que indican la cocina de origen: van en su propio desplegable, no en los chips
+const CUISINES: Record<string, string> = {
+  India: '🇮🇳', Tailandia: '🇹🇭', China: '🇨🇳', Japón: '🇯🇵', Corea: '🇰🇷', Vietnam: '🇻🇳', Indonesia: '🇮🇩',
+  Malasia: '🇲🇾', Filipinas: '🇵🇭', México: '🇲🇽', Perú: '🇵🇪', Venezuela: '🇻🇪', Argentina: '🇦🇷',
+  'Estados Unidos': '🇺🇸', Hawái: '🌺', Italia: '🇮🇹', Francia: '🇫🇷', Grecia: '🇬🇷', Hungría: '🇭🇺', Suecia: '🇸🇪',
+  'Reino Unido': '🇬🇧', Turquía: '🇹🇷', Marruecos: '🇲🇦', 'Oriente Medio': '🧆',
+}
+const isCuisine = (t: string) => t in CUISINES
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 export function RecipesPage() {
@@ -44,6 +52,7 @@ export function RecipesPage() {
   const [q, setQ] = useState('')
   const [chip, setChip] = useState<string | null>(null)
   const [diff, setDiff] = useState<Difficulty | null>(null)
+  const [cuisine, setCuisine] = useState('')
   const [time, setTime] = useState<TimeKey>('all')
   const [sort, setSort] = useState<SortKey>('az')
   const deferredQ = useDeferredValue(q)
@@ -54,8 +63,13 @@ export function RecipesPage() {
   const ofMethod = useMemo(() => (recipes.data ?? []).filter((r) => r.method === tab), [recipes.data, tab])
   const tags = useMemo(() => {
     const count = new Map<string, number>()
-    for (const r of ofMethod) for (const t of r.tags) count.set(t, (count.get(t) ?? 0) + 1)
+    for (const r of ofMethod) for (const t of r.tags) if (!isCuisine(t)) count.set(t, (count.get(t) ?? 0) + 1)
     return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([t]) => t)
+  }, [ofMethod])
+  const cuisines = useMemo(() => {
+    const count = new Map<string, number>()
+    for (const r of ofMethod) for (const t of r.tags) if (isCuisine(t)) count.set(t, (count.get(t) ?? 0) + 1)
+    return [...count.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'))
   }, [ofMethod])
   const hasMine = ofMethod.some((r) => r.owner_id === profile?.id)
 
@@ -64,6 +78,7 @@ export function RecipesPage() {
     return ofMethod
       .filter((r) => (chip === MINE ? r.owner_id === profile?.id : !chip || r.tags.includes(chip)))
       .filter((r) => !diff || r.difficulty === diff)
+      .filter((r) => !cuisine || r.tags.includes(cuisine))
       .filter((r) => TIMES.find((t) => t.key === time)!.test(totalMinutes(r)))
       .filter((r) => !term || norm(r.title).includes(term) || r.tags.some((t) => norm(t).includes(term)))
       .sort((a, b) => {
@@ -72,17 +87,19 @@ export function RecipesPage() {
           return DIFF_ORDER[a.difficulty ?? 'medium'] - DIFF_ORDER[b.difficulty ?? 'medium'] || totalMinutes(a) - totalMinutes(b)
         return Number(b.owner_id === profile?.id) - Number(a.owner_id === profile?.id) || a.title.localeCompare(b.title, 'es')
       })
-  }, [ofMethod, chip, diff, time, sort, deferredQ, profile?.id])
-  const filtered = !!(chip || diff || time !== 'all' || q)
+  }, [ofMethod, chip, diff, cuisine, time, sort, deferredQ, profile?.id])
+  const filtered = !!(chip || diff || cuisine || time !== 'all' || q)
   const clearAll = () => {
     setChip(null)
     setDiff(null)
+    setCuisine('')
     setTime('all')
     setQ('')
   }
 
   const selectTab = (key: Tab) => {
     setChip(null)
+    setCuisine('')
     setParams(key === 'cocina' ? {} : { ver: key }, { replace: true })
   }
 
@@ -153,6 +170,24 @@ export function RecipesPage() {
                 </button>
               ))}
             </div>
+            {cuisines.length > 0 && (
+              <label className="flex items-center gap-1 rounded-full bg-white py-0.5 pl-2.5 pr-1 ring-1 ring-stone-200">
+                <Globe className="size-4 text-stone-400" aria-hidden />
+                <select
+                  value={cuisine}
+                  onChange={(e) => setCuisine(e.target.value)}
+                  className={`max-w-44 bg-transparent py-1 pr-1 text-sm font-medium outline-none ${cuisine ? 'text-brand-800' : 'text-stone-600'}`}
+                  aria-label="Cocina del mundo"
+                >
+                  <option value="">Todas las cocinas</option>
+                  {cuisines.map(([c, n]) => (
+                    <option key={c} value={c}>
+                      {CUISINES[c]} {c} ({n})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="flex items-center gap-1 rounded-full bg-white py-0.5 pl-2.5 pr-1 ring-1 ring-stone-200">
               <Clock className="size-4 text-stone-400" aria-hidden />
               <select
