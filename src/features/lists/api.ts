@@ -21,11 +21,12 @@ export interface ListItem {
   is_checked: boolean
   checked_at: string | null
   created_at: string
+  added_by: string | null
   ingredient: { name: string; icon: string | null; category_id: number; default_unit: string | null } | null
 }
 
 const ITEM_SELECT =
-  'id, list_id, ingredient_id, custom_name, category_id, quantity, unit_code, note, is_checked, checked_at, created_at, ingredient:ingredients(name, icon, category_id, default_unit)'
+  'id, list_id, ingredient_id, custom_name, category_id, quantity, unit_code, note, is_checked, checked_at, created_at, added_by, ingredient:ingredients(name, icon, category_id, default_unit)'
 
 /** Listas activas de los hogares del usuario, con el número de artículos pendientes. */
 export async function fetchLists(): Promise<ListSummary[]> {
@@ -67,17 +68,23 @@ export async function createList(householdId: string, name: string, emoji: strin
   return data.id as string
 }
 
-/** Pendientes + comprados en las últimas 24 h (para "recientes"). */
+/** Pendientes + lo comprado en los últimos 60 días (para "utilizados recientemente"). */
 export async function fetchListItems(listId: string): Promise<ListItem[]> {
-  const since = new Date(Date.now() - 24 * 3600_000).toISOString()
-  const { data, error } = await supabase
-    .from('list_items')
-    .select(ITEM_SELECT)
-    .eq('list_id', listId)
-    .or(`is_checked.eq.false,checked_at.gte.${since}`)
-    .order('created_at')
-  if (error) throw error
-  return data as unknown as ListItem[]
+  const since = new Date(Date.now() - 60 * 24 * 3600_000).toISOString()
+  const [pending, bought] = await Promise.all([
+    supabase.from('list_items').select(ITEM_SELECT).eq('list_id', listId).eq('is_checked', false).order('created_at'),
+    supabase
+      .from('list_items')
+      .select(ITEM_SELECT)
+      .eq('list_id', listId)
+      .eq('is_checked', true)
+      .gte('checked_at', since)
+      .order('checked_at', { ascending: false })
+      .limit(200),
+  ])
+  if (pending.error) throw pending.error
+  if (bought.error) throw bought.error
+  return [...(pending.data ?? []), ...(bought.data ?? [])] as unknown as ListItem[]
 }
 
 export async function setChecked(itemId: string, isChecked: boolean) {
@@ -92,6 +99,8 @@ export interface AddItemInput {
   quantity?: number | null
   unit?: string | null
   note?: string | null
+  /** Solo para pintar la tarjeta al momento, antes de que responda el servidor */
+  preview?: { name: string; icon: string | null; category_id: number | null; default_unit?: string | null }
 }
 
 export async function addItem(input: AddItemInput) {
@@ -118,5 +127,27 @@ export async function deleteItem(itemId: string) {
 }
 
 export const itemName = (item: ListItem) => item.ingredient?.name ?? item.custom_name ?? ''
-export const itemIcon = (item: ListItem) => item.ingredient?.icon ?? '🛍️'
+export const itemIcon = (item: ListItem) => item.ingredient?.icon ?? null
 export const itemCategoryId = (item: ListItem) => item.category_id ?? item.ingredient?.category_id ?? null
+
+/** Clave para reconocer el mismo artículo aunque sea texto libre. */
+export const itemKey = (item: Pick<ListItem, 'ingredient_id' | 'custom_name'>) =>
+  item.ingredient_id ?? `txt:${(item.custom_name ?? '').trim().toLowerCase()}`
+
+export interface CatalogIngredient {
+  id: string
+  name: string
+  icon: string | null
+  category_id: number
+  default_unit: string | null
+}
+
+/** Catálogo completo visible para el hogar (común + propios). */
+export async function fetchCatalog(): Promise<CatalogIngredient[]> {
+  const { data, error } = await supabase
+    .from('ingredients')
+    .select('id, name, icon, category_id, default_unit')
+    .order('name')
+  if (error) throw error
+  return data as CatalogIngredient[]
+}
