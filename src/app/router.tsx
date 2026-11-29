@@ -9,6 +9,7 @@ import { InvitePage } from '@/features/household/InvitePage'
 import { RecipesPage } from '@/features/recipes/RecipesPage'
 import { RecipePage } from '@/features/recipes/RecipePage'
 import { RecipeEditPage } from '@/features/recipes/RecipeEditPage'
+import { CookingPage } from '@/features/recipes/CookingPage'
 import { PantryPage } from '@/features/pantry/PantryPage'
 import { NotFound } from '@/pages/NotFound'
 
@@ -18,6 +19,7 @@ export const router = createBrowserRouter(
     {
       element: <RequireAuth />,
       children: [
+        { path: 'recetas/:recipeId/cocinar', element: <CookingPage /> },
         {
           element: <AppLayout />,
           children: [
