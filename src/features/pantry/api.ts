@@ -72,6 +72,8 @@ export interface Suggestion {
   missing_count: number
   coverage: number
   missing_ingredient_ids: string[]
+  method: 'cocina' | 'thermomix'
+  emoji: string | null
 }
 
 export async function fetchSuggestions(householdId: string, countPendingList: boolean): Promise<Suggestion[]> {

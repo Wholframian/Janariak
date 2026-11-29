@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ChefHat, Clock, Minus, Pencil, Plus, ShoppingCart, Thermometer, Timer, Trash2 } from 'lucide-react'
+import { ArrowLeft, Blend, ChefHat, Clock, Copy, Gauge, Minus, Pencil, Plus, ShoppingCart, Trash2, Users } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { fetchLists } from '@/features/lists/api'
 import { formatQuantity } from '@/lib/units'
+import { StepParams } from './StepParams'
 import {
   addRecipeToList,
+  copyRecipe,
   deleteRecipe,
+  DIFFICULTY_LABEL,
   fetchAvailability,
   fetchRecipe,
   formatMinutes,
@@ -60,6 +63,13 @@ export function RecipePage() {
       qc.invalidateQueries({ queryKey: ['lists'] })
     },
   })
+  const copy = useMutation({
+    mutationFn: () => copyRecipe(recipeId),
+    onSuccess: (id) => {
+      qc.invalidateQueries({ queryKey: ['recipes'] })
+      navigate(`/recetas/${id}/editar`)
+    },
+  })
   const remove = useMutation({
     mutationFn: () => deleteRecipe(recipeId),
     onSuccess: () => {
@@ -78,17 +88,28 @@ export function RecipePage() {
 
   const r = recipe.data
   const img = imageUrl(r.image_path)
-  const mine = profile?.id === r.owner_id
+  const mine = !!profile && profile.id === r.owner_id
   const scale = servings / r.servings
   const listName = lists.data?.find((l) => l.id === listId)?.name ?? 'la lista'
 
   return (
     <article className="flex flex-col gap-5 pb-6">
       <div className="flex items-center gap-2">
-        <Link to="/recetas" className="-ml-2 rounded-full p-2 text-stone-600 hover:bg-stone-200" aria-label="Volver a recetas">
+        <Link to={r.method === 'thermomix' ? '/recetas?ver=thermomix' : '/recetas'} className="-ml-2 rounded-full p-2 text-stone-600 hover:bg-stone-200" aria-label="Volver a recetas">
           <ArrowLeft className="size-5" />
         </Link>
         <div className="ml-auto flex gap-1">
+          {!mine && (
+            <button
+              type="button"
+              onClick={() => copy.mutate()}
+              disabled={copy.isPending}
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200 disabled:opacity-60"
+              title="Guarda una copia en tu hogar para cambiarla a tu gusto"
+            >
+              <Copy className="size-4" /> {copy.isPending ? 'Copiando…' : 'Guardar una copia'}
+            </button>
+          )}
           {mine && (
             <>
               <Link
@@ -114,31 +135,62 @@ export function RecipePage() {
         </div>
       </div>
 
-      {img && <img src={img} alt="" className="aspect-[16/10] w-full rounded-2xl object-cover" />}
-
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold leading-tight">{r.title}</h1>
-        {r.description && <p className="text-stone-600">{r.description}</p>}
-        <div className="flex flex-wrap gap-3 text-sm text-stone-500">
-          {r.prep_minutes ? <span>Preparación {formatMinutes(r.prep_minutes)}</span> : null}
-          {r.cook_minutes ? (
-            <span className="flex items-center gap-1">
-              <Clock className="size-4" /> Cocción {formatMinutes(r.cook_minutes)}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-6">
+        {img ? (
+          <img src={img} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover md:w-72 md:shrink-0" />
+        ) : (
+          <div className="flex aspect-[16/9] w-full items-center justify-center rounded-3xl bg-gradient-to-br from-amber-50 to-brand-50 text-7xl md:aspect-square md:w-48 md:shrink-0" aria-hidden>
+            {r.emoji ?? '🍲'}
+          </div>
+        )}
+        <header className="flex flex-col gap-2">
+          {r.method === 'thermomix' && (
+            <span className="inline-flex items-center gap-1 self-start rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-violet-800">
+              <Blend className="size-3.5" aria-hidden /> Thermomix
             </span>
-          ) : null}
-        </div>
-      </header>
+          )}
+          <h1 className="text-2xl font-bold leading-tight tracking-tight md:text-3xl">{r.title}</h1>
+          {r.description && <p className="text-stone-600">{r.description}</p>}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500">
+            {r.prep_minutes ? <span>Preparación {formatMinutes(r.prep_minutes)}</span> : null}
+            {r.cook_minutes ? (
+              <span className="flex items-center gap-1">
+                <Clock className="size-4" aria-hidden /> Cocción {formatMinutes(r.cook_minutes)}
+              </span>
+            ) : null}
+            <span className="flex items-center gap-1">
+              <Users className="size-4" aria-hidden /> {r.servings} rac.
+            </span>
+            {r.difficulty && (
+              <span className="flex items-center gap-1">
+                <Gauge className="size-4" aria-hidden /> {DIFFICULTY_LABEL[r.difficulty]}
+              </span>
+            )}
+          </div>
+          {r.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {r.tags.map((t) => (
+                <span key={t} className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+        </header>
+      </div>
+      {copy.error && <p role="alert" className="text-sm text-red-700">No se pudo copiar: {copy.error.message}</p>}
 
       {r.recipe_steps.length > 0 && (
         <Link
           to={`/recetas/${r.id}/cocinar?raciones=${servings}`}
-          className="flex items-center justify-center gap-2 rounded-2xl bg-stone-900 py-3.5 text-lg font-semibold text-white shadow"
+          className="flex items-center justify-center gap-2 rounded-2xl bg-stone-900 py-3.5 text-lg font-semibold text-white shadow transition hover:bg-stone-800 active:scale-[0.99] md:self-start md:px-8"
         >
           <ChefHat className="size-6" /> Cocinar paso a paso
         </Link>
       )}
 
-      <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-6">
+      <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 lg:sticky lg:top-0">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Ingredientes</h2>
           <div className="flex items-center gap-2" aria-label="Raciones">
@@ -252,29 +304,17 @@ export function RecipePage() {
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-700 font-bold text-white">
                   {s.position}
                 </span>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   {s.title && <span className="font-semibold">{s.title}</span>}
                   <p className="leading-relaxed">{s.instruction}</p>
-                  {(s.duration_seconds || s.temperature_c != null) && (
-                    <div className="flex gap-3 text-sm text-stone-500">
-                      {s.duration_seconds ? (
-                        <span className="flex items-center gap-1">
-                          <Timer className="size-4" /> {formatMinutes(Math.round(s.duration_seconds / 60))}
-                        </span>
-                      ) : null}
-                      {s.temperature_c != null && (
-                        <span className="flex items-center gap-1">
-                          <Thermometer className="size-4" /> {s.temperature_c} °C
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  <StepParams step={s} />
                 </div>
               </li>
             ))}
           </ol>
         </section>
       )}
+      </div>
       {remove.error && <p className="text-sm text-red-700">No se pudo borrar: {remove.error.message}</p>}
     </article>
   )

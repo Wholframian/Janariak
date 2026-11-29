@@ -27,8 +27,7 @@ export default defineConfig({
         start_url: base,
         scope: base,
         display: 'standalone',
-        orientation: 'portrait',
-        background_color: '#ffffff',
+        background_color: '#fafaf9',
         theme_color: '#2E7D32',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -1,5 +1,5 @@
 import sys
-EMOJI={'Tomate': '🍅', 'Tomate cherry': '🍅', 'Cebolla': '🧅', 'Cebolla morada': '🧅', 'Cebolleta': '🧅', 'Puerro': '🥬', 'Ajo': '🧄', 'Patata': '🥔', 'Boniato': '🍠', 'Zanahoria': '🥕', 'Calabacín': '🥒', 'Berenjena': '🍆', 'Pimiento rojo': '🫑', 'Pimiento verde': '🫑', 'Pepino': '🥒', 'Lechuga': '🥬', 'Canónigos': '🥗', 'Rúcula': '🥗', 'Espinacas': '🥬', 'Brócoli': '🥦', 'Coliflor': '🥦', 'Champiñones': '🍄', 'Calabaza': '🎃', 'Judías verdes': '🫛', 'Apio': '🥬', 'Aguacate': '🥑', 'Limón': '🍋', 'Lima': '🍋', 'Naranja': '🍊', 'Manzana': '🍎', 'Pera': '🍐', 'Plátano': '🍌', 'Fresas': '🍓', 'Uvas': '🍇', 'Melón': '🍈', 'Sandía': '🍉', 'Piña': '🍍', 'Kiwi': '🥝', 'Perejil': '🌿', 'Cilantro': '🌿', 'Albahaca': '🌿', 'Jengibre': '🫚', 'Pechuga de pollo': '🍗', 'Muslos de pollo': '🍗', 'Pollo entero': '🐔', 'Carne picada': '🥩', 'Ternera': '🥩', 'Lomo de cerdo': '🥩', 'Costillas de cerdo': '🍖', 'Chorizo': '🌭', 'Jamón serrano': '🍖', 'Jamón cocido': '🥓', 'Bacon': '🥓', 'Salchichas': '🌭', 'Salmón': '🐟', 'Merluza': '🐟', 'Bacalao': '🐟', 'Gambas': '🦐', 'Mejillones': '🦪', 'Calamares': '🦑', 'Huevos': '🥚', 'Leche': '🥛', 'Nata para cocinar': '🥛', 'Mantequilla': '🧈', 'Yogur natural': '🥛', 'Queso rallado': '🧀', 'Queso parmesano': '🧀', 'Mozzarella': '🧀', 'Queso curado': '🧀', 'Queso fresco': '🧀', 'Queso crema': '🧀', 'Pan de barra': '🥖', 'Pan de molde': '🍞', 'Pan rallado': '🍞', 'Tortillas de trigo': '🫓', 'Masa de pizza': '🍕', 'Hojaldre': '🥐', 'Arroz': '🍚', 'Espaguetis': '🍝', 'Macarrones': '🍝', 'Fideos': '🍜', 'Lasaña': '🍝', 'Garbanzos': '🫘', 'Lentejas': '🫘', 'Alubias': '🫘', 'Harina': '🌾', 'Azúcar': '🍬', 'Levadura': '🧁', 'Tomate triturado': '🥫', 'Atún en lata': '🥫', 'Caldo de pollo': '🍲', 'Aceitunas': '🫒', 'Maíz dulce': '🌽', 'Chocolate negro': '🍫', 'Cacao en polvo': '🍫', 'Avena': '🥣', 'Galletas': '🍪', 'Frutos secos': '🥜', 'Miel': '🍯', 'Aceite de oliva': '🫒', 'Aceite de girasol': '🌻', 'Sal': '🧂', 'Pimienta negra': '🧂', 'Agua': '💧', 'Vinagre': '🍶', 'Pimentón': '🌶️', 'Comino': '🧂', 'Orégano': '🌿', 'Laurel': '🍃', 'Tomillo': '🌿', 'Romero': '🌿', 'Canela': '🧂', 'Curry': '🍛', 'Azafrán': '🌼', 'Nuez moscada': '🌰', 'Salsa de soja': '🍶', 'Mayonesa': '🥚', 'Mostaza': '🌭', 'Ketchup': '🍅', 'Vino blanco': '🍷', 'Guisantes congelados': '🫛', 'Verduras congeladas': '🧊', 'Helado': '🍨', 'Pizza congelada': '🍕', 'Agua mineral': '💧', 'Zumo': '🧃', 'Refrescos': '🥤', 'Cerveza': '🍺', 'Vino tinto': '🍷', 'Café': '☕', 'Té': '🍵', 'Detergente': '🧴', 'Lavavajillas': '🧽', 'Lejía': '🧴', 'Limpiador multiusos': '🧴', 'Bayetas': '🧽', 'Bolsas de basura': '🗑️', 'Papel de cocina': '🧻', 'Papel higiénico': '🧻', 'Gel de ducha': '🧼', 'Champú': '🧴', 'Pasta de dientes': '🪥', 'Desodorante': '🧴', 'Pañuelos': '🤧', 'Pilas': '🔋', 'Papel de aluminio': '📦', 'Papel de horno': '📦'}
+EMOJI={'Tomate': '🍅', 'Tomate cherry': '🍅', 'Cebolla': '🧅', 'Cebolla morada': '🧅', 'Cebolleta': '🧅', 'Puerro': '🥬', 'Ajo': '🧄', 'Patata': '🥔', 'Boniato': '🍠', 'Zanahoria': '🥕', 'Calabacín': '🥒', 'Berenjena': '🍆', 'Pimiento rojo': '🫑', 'Pimiento verde': '🫑', 'Pepino': '🥒', 'Lechuga': '🥬', 'Canónigos': '🥗', 'Rúcula': '🥗', 'Espinacas': '🥬', 'Brócoli': '🥦', 'Coliflor': '🥦', 'Champiñones': '🍄', 'Calabaza': '🎃', 'Judías verdes': '🫛', 'Apio': '🥬', 'Aguacate': '🥑', 'Limón': '🍋', 'Lima': '🍋', 'Naranja': '🍊', 'Manzana': '🍎', 'Pera': '🍐', 'Plátano': '🍌', 'Fresas': '🍓', 'Uvas': '🍇', 'Melón': '🍈', 'Sandía': '🍉', 'Piña': '🍍', 'Kiwi': '🥝', 'Perejil': '🌿', 'Cilantro': '🌿', 'Albahaca': '🌿', 'Jengibre': '🫚', 'Pechuga de pollo': '🍗', 'Muslos de pollo': '🍗', 'Pollo entero': '🐔', 'Carne picada': '🥩', 'Ternera': '🥩', 'Lomo de cerdo': '🥩', 'Costillas de cerdo': '🍖', 'Chorizo': '🌭', 'Jamón serrano': '🍖', 'Jamón cocido': '🥓', 'Bacon': '🥓', 'Salchichas': '🌭', 'Salmón': '🐟', 'Merluza': '🐟', 'Bacalao': '🐟', 'Gambas': '🦐', 'Mejillones': '🦪', 'Calamares': '🦑', 'Huevos': '🥚', 'Leche': '🥛', 'Nata para cocinar': '🥛', 'Mantequilla': '🧈', 'Yogur natural': '🥛', 'Queso rallado': '🧀', 'Queso parmesano': '🧀', 'Mozzarella': '🧀', 'Queso curado': '🧀', 'Queso fresco': '🧀', 'Queso crema': '🧀', 'Pan de barra': '🥖', 'Pan de molde': '🍞', 'Pan rallado': '🍞', 'Tortillas de trigo': '🫓', 'Masa de pizza': '🍕', 'Hojaldre': '🥐', 'Arroz': '🍚', 'Espaguetis': '🍝', 'Macarrones': '🍝', 'Fideos': '🍜', 'Lasaña': '🍝', 'Garbanzos': '🫘', 'Lentejas': '🫘', 'Alubias': '🫘', 'Harina': '🌾', 'Azúcar': '🍬', 'Levadura': '🧁', 'Tomate triturado': '🥫', 'Atún en lata': '🥫', 'Caldo de pollo': '🍲', 'Aceitunas': '🫒', 'Maíz dulce': '🌽', 'Chocolate negro': '🍫', 'Cacao en polvo': '🍫', 'Avena': '🥣', 'Galletas': '🍪', 'Frutos secos': '🥜', 'Miel': '🍯', 'Aceite de oliva': '🫒', 'Aceite de girasol': '🌻', 'Sal': '🧂', 'Pimienta negra': '🧂', 'Agua': '💧', 'Vinagre': '🍶', 'Pimentón': '🌶️', 'Comino': '🧂', 'Orégano': '🌿', 'Laurel': '🍃', 'Tomillo': '🌿', 'Romero': '🌿', 'Canela': '🧂', 'Curry': '🍛', 'Azafrán': '🌼', 'Nuez moscada': '🌰', 'Salsa de soja': '🍶', 'Mayonesa': '🥚', 'Mostaza': '🌭', 'Ketchup': '🍅', 'Vino blanco': '🍷', 'Guisantes congelados': '🫛', 'Verduras congeladas': '🧊', 'Helado': '🍨', 'Pizza congelada': '🍕', 'Agua mineral': '💧', 'Zumo': '🧃', 'Refrescos': '🥤', 'Cerveza': '🍺', 'Vino tinto': '🍷', 'Café': '☕', 'Té': '🍵', 'Detergente': '🧴', 'Lavavajillas': '🧽', 'Lejía': '🧴', 'Limpiador multiusos': '🧴', 'Bayetas': '🧽', 'Bolsas de basura': '🗑️', 'Papel de cocina': '🧻', 'Papel higiénico': '🧻', 'Gel de ducha': '🧼', 'Champú': '🧴', 'Pasta de dientes': '🪥', 'Desodorante': '🧴', 'Pañuelos': '🤧', 'Pilas': '🔋', 'Papel de aluminio': '📦', 'Papel de horno': '📦', 'Almejas': '🐚', 'Bizcochos de soletilla': '🍪', 'Bonito': '🐟', 'Caldo de pescado': '🍲', 'Guindilla': '🌶️', 'Harina de fuerza': '🌾', 'Leche condensada': '🥫', 'Leche de coco': '🥥', 'Mascarpone': '🧀', 'Piñones': '🌰', 'Tahini': '🫙'}
 cats = [
  ("frutas-verduras","Frutas y verduras","#4CAF50","apple"),
  ("carne-pescado","Carne y pescado","#E53935","beef"),
@@ -172,6 +172,17 @@ ing = [
  ("Pilas",O,"paquete",0,["pila"]),
  ("Papel de aluminio",O,"ud",0,["papel albal","albal"]),
  ("Papel de horno",O,"ud",0,["papel vegetal"]),
+ ("Almejas",C,"g",0,["almeja"]),
+ ("Bonito",C,"g",0,["bonito del norte","atún fresco"]),
+ ("Caldo de pescado",D,"l",0,["fumet"]),
+ ("Guindilla",E,"ud",0,["cayena","guindillas"]),
+ ("Harina de fuerza",D,"g",0,["harina panificable"]),
+ ("Leche condensada",D,"bote",0,[]),
+ ("Leche de coco",D,"lata",0,[]),
+ ("Mascarpone",L,"g",0,[]),
+ ("Piñones",D,"g",0,["piñon"]),
+ ("Tahini",D,"bote",0,["tahina","pasta de sésamo"]),
+ ("Bizcochos de soletilla",P,"paquete",0,["soletillas","bizcochos"]),
 ]
 q=lambda s:"'"+s.replace("'","''")+"'"
 out=["-- Janariak · datos semilla: categorías, unidades y catálogo global de ingredientes",
@@ -196,5 +207,46 @@ out.append(",\n".join(f"  ({q(n)}, {q(a)})" for n,a in al))
 out.append(") as v(name, alias)")
 out.append("join public.ingredients i on i.name = v.name and i.household_id is null")
 out.append("on conflict do nothing;")
+# ---------------------------------------------------------------------
+# Recetario público (Cocina / Thermomix)
+# ---------------------------------------------------------------------
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from recipes_cocina import COCINA
+from recipes_thermomix import THERMOMIX
+names={n for n,*_ in ing}
+num=lambda v:"null" if v is None else (str(int(v)) if float(v).is_integer() else str(v))
+nul=lambda v:"null" if v in (None,"") else q(str(v))
+rid=lambda t:f"md5('janariak:' || {q(t)})::uuid"
+recipes=[("cocina",r,[dict(text=a,sec=b,temp=None,vel=None,rev=False,tech=None) for a,b in r["st"]]) for r in COCINA]+\
+        [("thermomix",r,r["st"]) for r in THERMOMIX]
+R=[];RI=[];RS=[]
+for method,r,steps in recipes:
+  tags="array["+",".join(q(t) for t in r["tags"])+"]::text[]"
+  R.append(f"  ({rid(r['t'])}, {q(r['t'])}, {q(r['desc'])}, {r['s']}, {r['p']}, {r['c']}, {q(r['d'])}::public.difficulty, {tags}, {q(method)}, {q(r['e'])})")
+  for k,(n,qty,u,prep,opt) in enumerate(r["i"]):
+    assert n in names, (r["t"], n)
+    RI.append(f"  ({rid(r['t'])}, {q(n)}, {num(qty)}::numeric, {nul(u)}, {nul(prep)}, {'true' if opt else 'false'}, {k})")
+  for k,st in enumerate(steps,1):
+    RS.append(f"  ({rid(r['t'])}, {k}, {q(st['text'])}, {num(st['sec'])}::int, {num(st['temp'])}::smallint, {nul(st['vel'])}, {'true' if st['rev'] else 'false'}, {nul(st['tech'])})")
+out.append("")
+out.append("-- Recetario público: ids deterministas, se rehacen ingredientes y pasos en cada ejecución")
+out.append("insert into public.recipes (id, title, description, servings, prep_minutes, cook_minutes, difficulty, tags, method, emoji, visibility, owner_id, household_id) ")
+out.append("select v.*, 'public'::public.recipe_visibility, null::uuid, null::uuid from (values")
+out.append(",\n".join(R))
+out.append(") as v(id, title, description, servings, prep, cook, difficulty, tags, method, emoji)")
+out.append("on conflict (id) do update set title = excluded.title, description = excluded.description, servings = excluded.servings,")
+out.append("  prep_minutes = excluded.prep_minutes, cook_minutes = excluded.cook_minutes, difficulty = excluded.difficulty,")
+out.append("  tags = excluded.tags, method = excluded.method, emoji = excluded.emoji;\n")
+ids=",\n".join("  "+rid(r["t"]) for _,r,_ in recipes)
+out.append("delete from public.recipe_ingredients where recipe_id in (\n"+ids+");")
+out.append("delete from public.recipe_steps where recipe_id in (\n"+ids+");\n")
+out.append("insert into public.recipe_ingredients (recipe_id, ingredient_id, quantity, unit_code, preparation, is_optional, sort_order)")
+out.append("select v.rid, i.id, v.qty, v.unit, v.prep, v.opt, v.k from (values")
+out.append(",\n".join(RI))
+out.append(") as v(rid, name, qty, unit, prep, opt, k)")
+out.append("join public.ingredients i on i.name = v.name and i.household_id is null;\n")
+out.append("insert into public.recipe_steps (recipe_id, position, instruction, duration_seconds, temperature_c, speed, reverse_blade, technique) values")
+out.append(",\n".join(RS)+";")
 open(sys.argv[1],"w").write("\n".join(out)+"\n")
-print(len(ing), len(al))
+print(len(ing), len(al), len(recipes))

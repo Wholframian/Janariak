@@ -1,7 +1,9 @@
+export { formatDuration, formatMinutes } from './time'
 import { supabase } from '@/lib/supabase'
 
 export type Visibility = 'private' | 'household' | 'public'
 export type Difficulty = 'easy' | 'medium' | 'hard'
+export type Method = 'cocina' | 'thermomix'
 
 export interface RecipeSummary {
   id: string
@@ -11,7 +13,11 @@ export interface RecipeSummary {
   prep_minutes: number | null
   cook_minutes: number | null
   tags: string[]
-  owner_id: string
+  owner_id: string | null
+  method: Method
+  emoji: string | null
+  visibility: Visibility
+  difficulty: Difficulty | null
 }
 
 export interface RecipeIngredient {
@@ -34,12 +40,12 @@ export interface RecipeStep {
   duration_seconds: number | null
   temperature_c: number | null
   speed: string | null
+  reverse_blade: boolean
+  technique: string | null
 }
 
 export interface Recipe extends RecipeSummary {
   description: string | null
-  difficulty: Difficulty | null
-  visibility: Visibility
   household_id: string | null
   source_url: string | null
   recipe_ingredients: RecipeIngredient[]
@@ -59,25 +65,29 @@ export interface Availability {
   status: AvailabilityStatus
 }
 
-const SUMMARY = 'id, title, image_path, servings, prep_minutes, cook_minutes, tags, owner_id'
+const SUMMARY = 'id, title, image_path, servings, prep_minutes, cook_minutes, tags, owner_id, method, emoji, visibility, difficulty'
 
-export async function fetchRecipes(q: string): Promise<RecipeSummary[]> {
-  let query = supabase.from('recipes').select(SUMMARY).order('updated_at', { ascending: false }).limit(200)
-  const term = q.trim()
-  if (term) query = query.ilike('title', `%${term.replace(/[%_]/g, '')}%`)
-  const { data, error } = await query
+/** Todas las recetas visibles (las tuyas, las de tu hogar y el recetario). Se filtran en el móvil. */
+export async function fetchRecipes(): Promise<RecipeSummary[]> {
+  const { data, error } = await supabase.from('recipes').select(SUMMARY).order('title').limit(1000)
   if (error) throw error
   return data as RecipeSummary[]
+}
+
+export async function copyRecipe(id: string): Promise<string> {
+  const { data, error } = await supabase.rpc('copy_recipe', { p_recipe_id: id })
+  if (error) throw error
+  return data as string
 }
 
 export async function fetchRecipe(id: string): Promise<Recipe> {
   const { data, error } = await supabase
     .from('recipes')
     .select(
-      `${SUMMARY}, description, difficulty, visibility, household_id, source_url,
+      `${SUMMARY}, description, household_id, source_url,
        recipe_ingredients(id, ingredient_id, quantity, unit_code, preparation, group_name, is_optional, sort_order,
          ingredient:ingredients(name, icon, category_id, default_unit)),
-       recipe_steps(id, position, title, instruction, duration_seconds, temperature_c, speed)`,
+       recipe_steps(id, position, title, instruction, duration_seconds, temperature_c, speed, reverse_blade, technique)`,
     )
     .eq('id', id)
     .order('sort_order', { referencedTable: 'recipe_ingredients' })
@@ -117,6 +127,8 @@ export interface RecipeDraft {
   cook_minutes: number | null
   difficulty: Difficulty | null
   visibility: Visibility
+  method: Method
+  emoji: string
   image_path: string | null
   source_url: string
   tags: string[]
@@ -129,7 +141,14 @@ export interface RecipeDraft {
     preparation: string
     is_optional: boolean
   }[]
-  steps: { instruction: string; minutes: number | null; temperature_c: number | null }[]
+  steps: {
+    instruction: string
+    seconds: number | null
+    temperature_c: number | null
+    speed: string
+    reverse_blade: boolean
+    technique: string | null
+  }[]
 }
 
 export async function saveRecipe(id: string | null, draft: RecipeDraft): Promise<string> {
@@ -143,6 +162,8 @@ export async function saveRecipe(id: string | null, draft: RecipeDraft): Promise
       cook_minutes: draft.cook_minutes,
       difficulty: draft.difficulty,
       visibility: draft.visibility,
+      method: draft.method,
+      emoji: draft.emoji,
       image_path: draft.image_path,
       source_url: draft.source_url,
       tags: draft.tags,
@@ -155,8 +176,11 @@ export async function saveRecipe(id: string | null, draft: RecipeDraft): Promise
       })),
       steps: draft.steps.map((s) => ({
         instruction: s.instruction,
-        duration_seconds: s.minutes ? Math.round(s.minutes * 60) : null,
-        temperature_c: s.temperature_c,
+        duration_seconds: s.seconds && s.seconds > 0 ? Math.round(s.seconds) : null,
+        temperature_c: s.technique === 'varoma' ? 120 : s.temperature_c,
+        speed: s.speed,
+        reverse_blade: s.reverse_blade,
+        technique: s.technique,
       })),
     },
   })
@@ -198,4 +222,6 @@ async function shrink(file: File, max: number): Promise<Blob> {
 export const totalMinutes = (r: Pick<RecipeSummary, 'prep_minutes' | 'cook_minutes'>) =>
   (r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)
 
-export const formatMinutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`)
+
+export const METHOD_LABEL: Record<Method, string> = { cocina: 'Cocina', thermomix: 'Thermomix' }
+export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: 'Fácil', medium: 'Media', hard: 'Difícil' }

@@ -71,7 +71,7 @@ export function PantryPage() {
                 <span className="size-3 rounded-full" style={{ backgroundColor: category.color }} aria-hidden />
                 {category.name}
               </h2>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
                 {items.map((it) => (
                   <ItemTile
                     key={it.id}
@@ -90,7 +90,7 @@ export function PantryPage() {
         </>
       )}
 
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-2 bg-gradient-to-t from-stone-50 via-stone-50 to-stone-50/0 px-4 pb-2 pt-4">
+      <div className="sticky bottom-0 -mx-4 flex items-center gap-2 bg-gradient-to-t from-stone-50 via-stone-50 to-stone-50/0 px-4 pb-2 pt-4 md:-mx-8 md:px-8 md:pb-4">
         <button
           type="button"
           onClick={() => setAdding(true)}
@@ -190,7 +190,7 @@ function AddPantrySheet({
         </p>
       </form>
       {parsed.query.length >= 2 ? (
-        <div className="grid grid-cols-3 gap-2 pb-4 sm:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2 pb-4 sm:grid-cols-4 md:grid-cols-5">
           {hits.map((h) => (
             <ItemTile
               key={h.id}

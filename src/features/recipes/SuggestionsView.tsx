@@ -43,6 +43,7 @@ export function SuggestionsView({ householdId }: { householdId: string | undefin
         </div>
       )}
 
+      <div className="grid gap-3 md:grid-cols-2">
       {suggestions.data?.map((s) => {
         const img = imageUrl(s.image_path)
         const pct = Math.round(s.coverage * 100)
@@ -50,14 +51,17 @@ export function SuggestionsView({ householdId }: { householdId: string | undefin
           <Link
             key={s.recipe_id}
             to={`/recetas/${s.recipe_id}`}
-            className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200 transition active:scale-[0.99]"
+            className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200 transition hover:shadow-md active:scale-[0.99]"
           >
             <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-50 text-3xl">
-              {img ? <img src={img} alt="" className="size-full object-cover" loading="lazy" /> : '🍲'}
+              {img ? <img src={img} alt="" className="size-full object-cover" loading="lazy" /> : (s.emoji ?? '🍲')}
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold leading-tight">{s.title}</span>
+                <span className="flex flex-col">
+                  <span className="font-semibold leading-tight">{s.title}</span>
+                  {s.method === 'thermomix' && <span className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">Thermomix</span>}
+                </span>
                 {s.missing_count === 0 ? (
                   <span className="shrink-0 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-800">¡Lo tienes todo!</span>
                 ) : (
@@ -87,6 +91,7 @@ export function SuggestionsView({ householdId }: { householdId: string | undefin
           </Link>
         )
       })}
+      </div>
     </div>
   )
 }

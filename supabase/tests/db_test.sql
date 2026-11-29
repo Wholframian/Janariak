@@ -168,7 +168,7 @@ begin
   -- Requeridos (sin básicos ni opcionales): tomate, cebolla, ajo, espaguetis = 4; falta el ajo
   assert s.required_count = 4, format('Requeridos: %s', s.required_count);
   assert s.missing_count = 1, format('Faltantes: %s', s.missing_count);
-  assert (select count(*) from public.suggest_recipes(v_hid, 0)) = 0, 'Con 0 faltantes no debería sugerirse';
+  assert (select count(*) from public.suggest_recipes(v_hid, 0) where title = 'Espaguetis con tomate') = 0, 'Con 0 faltantes no debería sugerirse';
   -- Contando lo pendiente en la lista (el ajo), ya no falta nada
   assert (select missing_count from public.suggest_recipes(v_hid, 0, true) where title = 'Espaguetis con tomate') = 0,
     'Con la lista pendiente no debería faltar nada';
@@ -250,7 +250,29 @@ do $$
 declare v_r uuid := current_setting('test.recipe')::uuid; v_list uuid := current_setting('test.ana_list')::uuid;
 begin
   assert (select count(*) from public.lists) = 1, 'Bruno solo debería ver su propia lista';
-  assert (select count(*) from public.recipes) = 0, 'Bruno no debería ver la receta de Ana';
+  assert (select count(*) from public.recipes where visibility <> 'public') = 0, 'Bruno no debería ver la receta de Ana';
+  -- Recetario público: visible para todos, de solo lectura, y se puede copiar
+  assert (select count(*) from public.recipes where visibility = 'public' and method = 'cocina') >= 30, 'recetario de cocina';
+  assert (select count(*) from public.recipes where visibility = 'public' and method = 'thermomix') >= 30, 'recetario Thermomix';
+  assert not exists (select 1 from public.recipes r where visibility = 'public'
+                      and (not exists (select 1 from public.recipe_ingredients where recipe_id = r.id)
+                           or not exists (select 1 from public.recipe_steps where recipe_id = r.id))),
+         'cada receta del catálogo tiene ingredientes y pasos';
+  assert exists (select 1 from public.recipe_steps s join public.recipes r on r.id = s.recipe_id
+                  where r.method = 'thermomix' and s.technique = 'varoma' and s.temperature_c = 120), 'pasos Varoma';
+  update public.recipes set title = 'hackeada' where visibility = 'public';
+  assert not exists (select 1 from public.recipes where title = 'hackeada'), 'el catálogo no se puede editar';
+  declare v_c uuid; v_src uuid := md5('janariak:Gazpacho andaluz')::uuid;
+  begin
+    v_c := public.copy_recipe(v_src);
+    assert (select owner_id from public.recipes where id = v_c) = '00000000-0000-0000-0000-00000000000b', 'la copia es de Bruno';
+    assert (select method from public.recipes where id = v_c) = 'thermomix', 'la copia conserva el método';
+    assert (select count(*) from public.recipe_ingredients where recipe_id = v_c)
+         = (select count(*) from public.recipe_ingredients where recipe_id = v_src), 'la copia tiene los ingredientes';
+    assert (select count(*) from public.recipe_steps where recipe_id = v_c)
+         = (select count(*) from public.recipe_steps where recipe_id = v_src), 'la copia tiene los pasos';
+    delete from public.recipes where id = v_c;
+  end;
   assert (select count(*) from public.pantry_items) = 0, 'Bruno no debería ver la despensa de Ana';
   assert (select count(*) from public.profiles) = 1, 'Bruno solo debería ver su perfil';
   begin
@@ -303,7 +325,7 @@ do $$
 begin
   assert public.accept_invite(current_setting('test.code')) = current_setting('test.ana_hid')::uuid, 'Bruno debería unirse';
   assert (select count(*) from public.lists) = 2, 'Bruno debería ver su lista y la de Ana';
-  assert (select count(*) from public.recipes) = 1, 'Bruno debería ver la receta del hogar';
+  assert (select count(*) from public.recipes where visibility <> 'public') = 1, 'Bruno debería ver la receta del hogar';
   assert (select count(*) from public.profiles) = 2, 'Bruno debería ver el perfil de Ana';
   begin
     perform public.accept_invite(current_setting('test.code'));
