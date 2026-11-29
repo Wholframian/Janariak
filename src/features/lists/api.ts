@@ -140,6 +140,7 @@ export interface CatalogIngredient {
   icon: string | null
   category_id: number
   default_unit: string | null
+  aliases: string[]
 }
 
 /** Catálogo completo visible para el hogar (común + propios). */
@@ -150,12 +151,13 @@ export async function fetchCatalog(): Promise<CatalogIngredient[]> {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('ingredients')
-      .select('id, name, icon, category_id, default_unit')
+      .select('id, name, icon, category_id, default_unit, aliases:ingredient_aliases(alias)')
       .order('name')
       .order('id')
       .range(from, from + PAGE - 1)
     if (error) throw error
-    out.push(...(data as CatalogIngredient[]))
+    const rows = data as unknown as (Omit<CatalogIngredient, 'aliases'> & { aliases: { alias: string }[] | null })[]
+    out.push(...rows.map((r) => ({ ...r, aliases: (r.aliases ?? []).map((a) => a.alias) })))
     if (data.length < PAGE) return out
   }
 }

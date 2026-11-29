@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { searchIngredients, type Category } from '@/features/catalog/api'
+import { CategoryChips } from '@/features/catalog/CategoryChips'
+import { useCatalogSearch } from '@/features/catalog/useCatalogSearch'
 import { parseItem } from '@/lib/parseItem'
 import { formatQuantity } from '@/lib/units'
 import { ItemTile } from './ItemTile'
@@ -30,16 +32,21 @@ function useDebounced<T>(value: T, ms: number) {
 export function AddItemSheet({ open, onClose, listId, householdId, categories, pending }: Props) {
   const [text, setText] = useState('')
   const [flash, setFlash] = useState<string | null>(null)
+  const [cat, setCat] = useState<number | null>(null)
   const parsed = useMemo(() => parseItem(text), [text])
   const q = useDebounced(parsed.query, 180)
   const add = useAddItem(listId)
 
-  const { data: hits = [] } = useQuery({
+  // Búsqueda instantánea en el catálogo descargado; el servidor solo si aún no ha llegado
+  const local = useCatalogSearch(parsed.query, cat)
+  const { data: remote = [] } = useQuery({
     queryKey: ['ingredient-search', householdId, q],
     queryFn: () => searchIngredients(q, householdId),
-    enabled: open && q.length >= 2,
+    enabled: open && !local.ready && q.length >= 2,
     staleTime: 60_000,
   })
+  const hits = local.ready ? local.results : remote
+  const sortedCats = useMemo(() => [...categories.values()].sort((a, b) => a.sort_order - b.sort_order), [categories])
 
   useEffect(() => {
     if (!flash) return
@@ -49,6 +56,7 @@ export function AddItemSheet({ open, onClose, listId, householdId, categories, p
 
   const close = () => {
     setText('')
+    setCat(null)
     onClose()
   }
 
@@ -78,7 +86,7 @@ export function AddItemSheet({ open, onClose, listId, householdId, categories, p
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          const first = hits[0]
+          const first = parsed.query ? hits[0] : undefined
           if (first) addIngredient(first.id, first.name, first.default_unit)
           else if (parsed.query) addFree()
         }}
@@ -99,9 +107,10 @@ export function AddItemSheet({ open, onClose, listId, householdId, categories, p
         <p className="mt-1 h-5 text-sm text-brand-700" role="status">
           {flash ?? (amount ? `Cantidad: ${amount}` : '')}
         </p>
+        {local.ready && <CategoryChips categories={sortedCats} counts={local.counts} value={cat} onChange={setCat} />}
       </form>
 
-      {parsed.query.length >= 2 ? (
+      {parsed.query.length >= 1 || cat != null ? (
         <div className="grid grid-cols-3 gap-2 pb-4 sm:grid-cols-4 md:grid-cols-5">
           {hits.map((h) => (
             <ItemTile
@@ -114,7 +123,12 @@ export function AddItemSheet({ open, onClose, listId, householdId, categories, p
               onTap={() => addIngredient(h.id, h.name, h.default_unit)}
             />
           ))}
-          {!exact && (
+          {parsed.query.length >= 1 && hits.length === 0 && (
+            <p className="col-span-full py-2 text-center text-sm text-stone-500">
+              No está en el catálogo{cat != null ? ' de esta sección' : ''}. Puedes añadirlo igualmente:
+            </p>
+          )}
+          {parsed.query.length >= 1 && !exact && (
             <button
               type="button"
               onClick={addFree}
@@ -127,7 +141,7 @@ export function AddItemSheet({ open, onClose, listId, householdId, categories, p
         </div>
       ) : (
         <p className="py-6 text-center text-sm text-stone-500">
-          Escribe para buscar. Puedes poner la cantidad delante, como «6 huevos» o «1 kg naranjas».
+          Escribe para buscar o elige una sección para ver todos sus productos. Puedes poner la cantidad delante, como «6 huevos» o «1 kg naranjas».
         </p>
       )}
       {add.error && (

@@ -193,8 +193,11 @@ def extend(ing, emoji, cats):
         if row[0] in MOVE:
             ing[k] = (row[0], MOVE[row[0]]) + tuple(row[2:])
     taken = {norm(n) for n, *_ in ing} | {norm(a) for *_, aa in ing for a in aa}
+    from ingredients_supermercado2 import MORE, MORE_ALIASES
+    ALIASES.update(MORE_ALIASES)
+    blocks = [(c, v) for c, v in CATS.items()] + [(c, v) for c, v in MORE.items()]
     added = 0
-    for cat, (dem, dun, block) in CATS.items():
+    for cat, (dem, dun, block) in blocks:
         for raw in block.replace("\n", " ").split(";"):
             raw = raw.strip()
             if not raw:

@@ -5,6 +5,8 @@ import { ChefHat, Plus, Search, ShoppingCart } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { searchIngredients, useCategories, useUnits, type Category } from '@/features/catalog/api'
+import { CategoryChips } from '@/features/catalog/CategoryChips'
+import { useCatalogSearch } from '@/features/catalog/useCatalogSearch'
 import { useProfile } from '@/features/household/api'
 import { addItem, fetchLists } from '@/features/lists/api'
 import { ItemTile } from '@/features/lists/ItemTile'
@@ -134,12 +136,16 @@ function AddPantrySheet({
   const [flash, setFlash] = useState<string | null>(null)
   const parsed = useMemo(() => parseItem(text), [text])
   const q = useDebounced(parsed.query, 180)
-  const { data: hits = [] } = useQuery({
+  const [cat, setCat] = useState<number | null>(null)
+  const local = useCatalogSearch(parsed.query, cat)
+  const { data: remote = [] } = useQuery({
     queryKey: ['ingredient-search', householdId, q],
     queryFn: () => searchIngredients(q, householdId),
-    enabled: open && q.length >= 2,
+    enabled: open && !local.ready && q.length >= 2,
     staleTime: 60_000,
   })
+  const hits = local.ready ? local.results : remote
+  const sortedCats = useMemo(() => [...categories.values()].sort((a, b) => a.sort_order - b.sort_order), [categories])
   const save = useMutation({
     mutationFn: (v: { id: string; name: string; unit: string | null }) =>
       setPantryItem(householdId, v.id, parsed.quantity, parsed.quantity != null ? (parsed.unit ?? v.unit) : null),
@@ -160,6 +166,7 @@ function AddPantrySheet({
   const have = new Set(pantry.map((p) => p.ingredient_id))
   const close = () => {
     setText('')
+    setCat(null)
     onClose()
   }
 
@@ -168,7 +175,7 @@ function AddPantrySheet({
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
-          const h = hits[0]
+          const h = parsed.query ? hits[0] : undefined
           if (h) save.mutate({ id: h.id, name: h.name, unit: h.default_unit })
         }}
         className="sticky top-0 z-10 bg-white pb-3"
@@ -188,8 +195,9 @@ function AddPantrySheet({
         <p className="mt-1 h-5 text-sm text-brand-700" role="status">
           {flash ?? ''}
         </p>
+        {local.ready && <CategoryChips categories={sortedCats} counts={local.counts} value={cat} onChange={setCat} />}
       </form>
-      {parsed.query.length >= 2 ? (
+      {parsed.query.length >= 1 || cat != null ? (
         <div className="grid grid-cols-3 gap-2 pb-4 sm:grid-cols-4 md:grid-cols-5">
           {hits.map((h) => (
             <ItemTile
@@ -206,7 +214,7 @@ function AddPantrySheet({
         </div>
       ) : (
         <p className="py-6 text-center text-sm text-stone-500">
-          Escribe lo que tienes. Si pones la cantidad delante («2 l leche») la guardo; si no, queda como «hay».
+          Escribe lo que tienes o elige una sección. Si pones la cantidad delante («2 l leche») la guardo; si no, queda como «hay».
         </p>
       )}
       {save.error && <p className="pb-4 text-sm text-red-700">No se pudo guardar: {save.error.message}</p>}
