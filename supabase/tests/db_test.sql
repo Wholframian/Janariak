@@ -8,6 +8,13 @@
 \set QUIET on
 begin;
 
+-- 0. Permisos: se quitan los permisos por defecto de Supabase (como en los
+-- proyectos nuevos de la nube) y se aplican solo los de la migración 0005.
+-- Si a 0005 le falta algo, las pruebas siguientes fallan con "permission denied".
+revoke all on all tables    in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+\ir ../migrations/20261129000005_grants.sql
+
 -- Dos usuarios de prueba: Ana y Bruno
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'ana@test.local',   '{"name":"Ana"}'),
