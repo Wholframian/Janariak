@@ -1,13 +1,12 @@
 name: Aplicar migraciones en Supabase
 
-# Aplica supabase/migrations al proyecto en la nube cuando cambian en main.
+# Aplica supabase/migrations al proyecto en la nube. Solo se lanza a mano
+# (Actions → este workflow → Run workflow): la instalación inicial se hizo
+# pegando el SQL en el editor de Supabase.
 # Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
 #   SUPABASE_ACCESS_TOKEN  → https://supabase.com/dashboard/account/tokens
 #   SUPABASE_DB_PASSWORD   → la contraseña de la base de datos del proyecto
 on:
-  push:
-    branches: [main]
-    paths: ['supabase/migrations/**', 'supabase/seed.sql']
   workflow_dispatch:
 
 env:
