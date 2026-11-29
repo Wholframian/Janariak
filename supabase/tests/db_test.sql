@@ -221,6 +221,28 @@ begin
   delete from public.recipes where id = v_id;
 end $$;
 
+-- 8c. Al terminar de cocinar se descuenta de la despensa -----------------
+-- (se deshace al final del bloque para no afectar a las pruebas siguientes)
+do $$
+declare v_hid uuid := current_setting('test.ana_hid')::uuid; v_r uuid := current_setting('test.recipe')::uuid;
+  v_n int;
+begin
+  begin
+    select count(*) into v_n from public.consume_recipe_from_pantry(v_r, v_hid, 2::smallint);
+    assert v_n = 3, format('3 ingredientes descontados, no %s', v_n);
+    assert (select p.quantity from public.pantry_items p join public.ingredients i on i.id = p.ingredient_id
+             where p.household_id = v_hid and i.name = 'Tomate') = 1, 'quedan 3 - 2 = 1 tomates';
+    assert (select p.quantity from public.pantry_items p join public.ingredients i on i.id = p.ingredient_id
+             where p.household_id = v_hid and i.name = 'Cebolla') = 1.5, 'quedan 2 - 0,5 = 1,5 cebollas';
+    assert not exists (select 1 from public.pantry_items p join public.ingredients i on i.id = p.ingredient_id
+             where p.household_id = v_hid and i.name = 'Espaguetis'), '200 g de 0,2 kg: se acaban';
+    raise exception 'deshacer-8c';
+  exception when raise_exception then
+    assert sqlerrm = 'deshacer-8c', sqlerrm;
+  end;
+  assert (select count(*) from public.pantry_items where household_id = v_hid) >= 3, 'la despensa vuelve a su estado';
+end $$;
+
 -- 9. Aislamiento: Bruno no ve nada de Ana --------------------------------
 reset role;
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000b'); end $$;
@@ -242,6 +264,12 @@ begin
     assert false, 'Bruno no debería poder añadir artículos a la lista de Ana';
   exception when raise_exception then
     assert sqlerrm = 'Lista no encontrada', sqlerrm;
+  end;
+  begin
+    perform public.consume_recipe_from_pantry(v_r, current_setting('test.ana_hid')::uuid);
+    assert false, 'Bruno no debería poder tocar la despensa de Ana';
+  exception when raise_exception then
+    assert sqlerrm = 'Hogar no encontrado', sqlerrm;
   end;
   begin
     perform public.save_recipe(v_r, '{"title": "Robada"}');

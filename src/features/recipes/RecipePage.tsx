@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Clock, Minus, Pencil, Plus, ShoppingCart, Thermometer, Timer, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChefHat, Clock, Minus, Pencil, Plus, ShoppingCart, Thermometer, Timer, Trash2 } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { fetchLists } from '@/features/lists/api'
@@ -128,6 +128,15 @@ export function RecipePage() {
           ) : null}
         </div>
       </header>
+
+      {r.recipe_steps.length > 0 && (
+        <Link
+          to={`/recetas/${r.id}/cocinar?raciones=${servings}`}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-stone-900 py-3.5 text-lg font-semibold text-white shadow"
+        >
+          <ChefHat className="size-6" /> Cocinar paso a paso
+        </Link>
+      )}
 
       <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
         <div className="flex items-center justify-between">
