@@ -334,6 +334,41 @@ begin
   end;
 end $$;
 
+-- 11. Avisos al móvil ----------------------------------------------------
+reset role;
+insert into private.app_config (key, value) values ('notify_url', 'http://avisos.invalid/notify')
+on conflict (key) do update set value = excluded.value;
+do $$ begin perform set_config('test.q0', (select count(*) from net.http_request_queue)::text, true); end $$;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+declare v_list uuid := current_setting('test.ana_list')::uuid; v_id uuid;
+begin
+  perform public.save_push_subscription('https://push.example/ana', 'p', 'a', 'test');
+  assert (select count(*) from public.push_subscriptions) = 1, 'Ana ve su suscripción';
+  insert into public.list_items (list_id, custom_name) values (v_list, 'Velas'), (v_list, 'Globos');
+  select id into v_id from public.list_items where custom_name = 'Velas';
+  update public.list_items set is_checked = true where id = v_id;
+  update public.list_items set quantity = 2 where custom_name = 'Globos';  -- no cambia el estado: sin aviso
+  begin
+    perform public.push_secret();
+    assert false, 'un usuario no puede leer el secreto';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$
+declare v_n int := (select count(*) from net.http_request_queue) - current_setting('test.q0')::int;
+begin
+  assert v_n = 2, format('Se esperaban 2 avisos (1 por añadir 2 cosas y 1 por comprar), hay %s', v_n);
+  assert (select count(*) from net.http_request_queue where url = 'http://avisos.invalid/notify'
+           and headers->>'x-janariak-secret' = (select value from private.app_config where key = 'notify_secret')) >= 2,
+         'los avisos llevan la URL y el secreto';
+end $$;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000b'); end $$;
+do $$ begin
+  assert (select count(*) from public.push_subscriptions) = 0, 'Bruno no ve las suscripciones de Ana';
+end $$;
+
 reset role;
 \echo 'OK: todas las pruebas de base de datos han pasado'
 rollback;
