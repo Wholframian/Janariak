@@ -184,7 +184,7 @@ export function ListPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {pending.map((it) => (
               <ItemTile
                 key={it.id}
@@ -217,7 +217,7 @@ export function ListPage() {
 
       {recent.length > 0 && (
         <Section id="recent" title="Utilizados recientemente" collapsed={collapsed.has('recent')} onToggle={toggleSection}>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {recent.map((it) => (
               <ItemTile key={it.id} icon={itemIcon(it)} name={itemName(it)} color={UNKNOWN_COLOR} variant="recent" onTap={() => readd(it)} />
             ))}
@@ -234,7 +234,7 @@ export function ListPage() {
           collapsed={collapsed.has(`cat:${category.id}`)}
           onToggle={toggleSection}
         >
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {ings.map((ing) => (
               <ItemTile
                 key={ing.id}
@@ -260,7 +260,7 @@ export function ListPage() {
         </p>
       )}
 
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-2 bg-gradient-to-t from-stone-50 via-stone-50 to-stone-50/0 px-4 pb-2 pt-4">
+      <div className="sticky bottom-0 -mx-4 flex items-center gap-2 bg-gradient-to-t from-stone-50 via-stone-50 to-stone-50/0 px-4 pb-2 pt-4 md:-mx-8 md:px-8 md:pb-4">
         <button
           type="button"
           onClick={() => setAdding(true)}

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowLeft, ArrowUp, ImagePlus, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Blend, CookingPot, ImagePlus, Plus, Search, X } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { searchIngredients, useUnits } from '@/features/catalog/api'
 import { useProfile } from '@/features/household/api'
-import { fetchRecipe, imageUrl, saveRecipe, uploadRecipeImage, type Recipe, type RecipeDraft, type Visibility } from './api'
+import { parseTime } from './time'
+import { fetchRecipe, imageUrl, saveRecipe, uploadRecipeImage, type Method, type Recipe, type RecipeDraft, type Visibility } from './api'
 
 const EMPTY: RecipeDraft = {
   title: '',
@@ -15,12 +16,22 @@ const EMPTY: RecipeDraft = {
   cook_minutes: null,
   difficulty: null,
   visibility: 'household',
+  method: 'cocina',
+  emoji: '',
   image_path: null,
   source_url: '',
   tags: [],
   ingredients: [],
-  steps: [{ instruction: '', minutes: null, temperature_c: null }],
+  steps: [],
 }
+const newStep = (): RecipeDraft['steps'][number] => ({
+  instruction: '',
+  seconds: null,
+  temperature_c: null,
+  speed: '',
+  reverse_blade: false,
+  technique: null,
+})
 
 const VISIBILITY: { value: Visibility; label: string }[] = [
   { value: 'household', label: 'Mi hogar' },
@@ -36,6 +47,8 @@ const toDraft = (r: Recipe): RecipeDraft => ({
   cook_minutes: r.cook_minutes,
   difficulty: r.difficulty,
   visibility: r.visibility,
+  method: r.method,
+  emoji: r.emoji ?? '',
   image_path: r.image_path,
   source_url: r.source_url ?? '',
   tags: r.tags,
@@ -51,10 +64,13 @@ const toDraft = (r: Recipe): RecipeDraft => ({
   steps: r.recipe_steps.length
     ? r.recipe_steps.map((s) => ({
         instruction: s.instruction,
-        minutes: s.duration_seconds ? Math.round(s.duration_seconds / 60) : null,
+        seconds: s.duration_seconds,
         temperature_c: s.temperature_c,
+        speed: s.speed ?? '',
+        reverse_blade: s.reverse_blade,
+        technique: s.technique,
       }))
-    : EMPTY.steps,
+    : [newStep()],
 })
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
@@ -64,6 +80,31 @@ const move = <T,>(arr: T[], i: number, d: -1 | 1) => {
   const next = [...arr]
   ;[next[i], next[j]] = [next[j], next[i]]
   return next
+}
+
+const METHODS: { value: Method; label: string; icon: typeof Blend }[] = [
+  { value: 'cocina', label: 'Cocina', icon: CookingPot },
+  { value: 'thermomix', label: 'Thermomix', icon: Blend },
+]
+
+const showTime = (s: number | null) => (s == null ? '' : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s / 60))
+
+function TimeInput({ seconds, onChange, label }: { seconds: number | null; onChange: (v: number | null) => void; label: string }) {
+  const [text, setText] = useState(showTime(seconds))
+  return (
+    <input
+      placeholder="Min (o 0:30)"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value)
+        const v = parseTime(e.target.value)
+        if (v != null || !e.target.value.trim()) onChange(v)
+      }}
+      onBlur={() => setText(showTime(seconds))}
+      className={`${input} min-w-0`}
+      aria-label={label}
+    />
+  )
 }
 
 const input = 'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
@@ -77,7 +118,12 @@ export function RecipeEditPage() {
   const { data: units = [] } = useUnits()
   const existing = useQuery({ queryKey: ['recipe', recipeId], queryFn: () => fetchRecipe(recipeId!), enabled: editing })
 
-  const [draft, setDraft] = useState<RecipeDraft>(EMPTY)
+  const [params] = useSearchParams()
+  const [draft, setDraft] = useState<RecipeDraft>(() => ({
+    ...EMPTY,
+    method: params.get('metodo') === 'thermomix' ? 'thermomix' : 'cocina',
+    steps: [newStep()],
+  }))
   const [loaded, setLoaded] = useState(!editing)
   useEffect(() => {
     if (existing.data && !loaded) {
@@ -87,6 +133,8 @@ export function RecipeEditPage() {
   }, [existing.data, loaded])
 
   const set = (patch: Partial<RecipeDraft>) => setDraft((d) => ({ ...d, ...patch }))
+  const setStep = (i: number, patch: Partial<RecipeDraft['steps'][number]>) =>
+    setDraft((d) => ({ ...d, steps: d.steps.map((x, k) => (k === i ? { ...x, ...patch } : x)) }))
 
   // Buscador de ingredientes
   const [q, setQ] = useState('')
@@ -118,7 +166,7 @@ export function RecipeEditPage() {
   const img = imageUrl(draft.image_path)
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5 pb-8">
+    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-8">
       <div className="flex items-center gap-2">
         <Link
           to={editing ? `/recetas/${recipeId}` : '/recetas'}
@@ -130,10 +178,33 @@ export function RecipeEditPage() {
         <h1 className="text-xl font-bold">{editing ? 'Editar receta' : 'Nueva receta'}</h1>
       </div>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-stone-600">Título</span>
-        <input required value={draft.title} onChange={(e) => set({ title: e.target.value })} className={input} placeholder="Ej.: Tortilla de patatas" />
-      </label>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-semibold text-stone-600">Tipo</span>
+        <div className="grid grid-cols-2 gap-2">
+          {METHODS.map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={draft.method === value}
+              onClick={() => set({ method: value })}
+              className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold ${draft.method === value ? 'bg-brand-700 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-300'}`}
+            >
+              <Icon className="size-4" aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-[4.5rem_1fr] gap-2">
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-semibold text-stone-600">Icono</span>
+          <input value={draft.emoji} onChange={(e) => set({ emoji: [...e.target.value].slice(-2).join('') })} className={`${input} text-center text-xl`} placeholder="🍲" aria-label="Emoji de la receta" />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-sm font-semibold text-stone-600">Título</span>
+          <input required value={draft.title} onChange={(e) => set({ title: e.target.value })} className={input} placeholder="Ej.: Tortilla de patatas" />
+        </label>
+      </div>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-semibold text-stone-600">Descripción</span>
@@ -291,15 +362,36 @@ export function RecipeEditPage() {
               placeholder="Qué hay que hacer en este paso"
               aria-label={`Paso ${i + 1}`}
             />
-            <div className="grid grid-cols-2 gap-2">
-              <input inputMode="numeric" placeholder="Minutos" value={s.minutes ?? ''} onChange={(e) => set({ steps: draft.steps.map((x, k) => (k === i ? { ...x, minutes: num(e.target.value) } : x)) })} className={`${input} min-w-0`} aria-label={`Minutos del paso ${i + 1}`} />
-              <input inputMode="numeric" placeholder="Temperatura °C" value={s.temperature_c ?? ''} onChange={(e) => set({ steps: draft.steps.map((x, k) => (k === i ? { ...x, temperature_c: num(e.target.value) } : x)) })} className={`${input} min-w-0`} aria-label={`Temperatura del paso ${i + 1}`} />
+            <div className={`grid gap-2 ${draft.method === 'thermomix' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <TimeInput seconds={s.seconds} onChange={(v) => setStep(i, { seconds: v })} label={`Tiempo del paso ${i + 1}`} />
+              <input
+                inputMode="numeric"
+                placeholder={s.technique === 'varoma' ? 'Varoma' : 'Temp. °C'}
+                disabled={s.technique === 'varoma'}
+                value={s.technique === 'varoma' ? '' : (s.temperature_c ?? '')}
+                onChange={(e) => setStep(i, { temperature_c: num(e.target.value) })}
+                className={`${input} min-w-0 disabled:bg-stone-100`}
+                aria-label={`Temperatura del paso ${i + 1}`}
+              />
+              {draft.method === 'thermomix' && (
+                <input placeholder="Velocidad" value={s.speed} onChange={(e) => setStep(i, { speed: e.target.value })} className={`${input} min-w-0`} aria-label={`Velocidad del paso ${i + 1}`} />
+              )}
             </div>
+            {draft.method === 'thermomix' && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={s.reverse_blade} onChange={(e) => setStep(i, { reverse_blade: e.target.checked })} /> Giro inverso
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={s.technique === 'varoma'} onChange={(e) => setStep(i, { technique: e.target.checked ? 'varoma' : null })} /> Varoma
+                </label>
+              </div>
+            )}
           </div>
         ))}
         <button
           type="button"
-          onClick={() => set({ steps: [...draft.steps, { instruction: '', minutes: null, temperature_c: null }] })}
+          onClick={() => set({ steps: [...draft.steps, newStep()] })}
           className="flex items-center justify-center gap-1 rounded-xl border-2 border-dashed border-stone-300 py-2.5 text-sm font-semibold text-stone-600"
         >
           <Plus className="size-4" /> Añadir paso

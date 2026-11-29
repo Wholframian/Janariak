@@ -34,7 +34,7 @@ export function HouseholdPage() {
     return <p className="mt-8 text-center text-red-700">No se pudo cargar el hogar.</p>
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <h1 className="text-2xl font-bold">🏠 {household.data.name}</h1>
       <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-stone-500">Miembros</h2>

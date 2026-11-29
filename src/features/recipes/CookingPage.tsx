@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ListChecks, Pause, Play, Thermometer, Timer as TimerIcon, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ListChecks, Pause, Play, Timer as TimerIcon, X } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { formatQuantity } from '@/lib/units'
 import { fetchRecipe, type Recipe } from './api'
+import { StepParams } from './StepParams'
 import { clock, consumeFromPantry, finishSession, openSession, saveStep, useTimers, useWakeLock } from './cooking'
 
 function IngredientList({ recipe, servings, checkable }: { recipe: Recipe; servings: number; checkable?: boolean }) {
@@ -132,7 +133,7 @@ export function CookingPage() {
 
   return (
     <div
-      className="mx-auto flex h-full max-w-2xl flex-col bg-stone-50"
+      className="mx-auto flex h-full max-w-3xl flex-col bg-stone-50"
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touch.current == null) return
@@ -186,16 +187,9 @@ export function CookingPage() {
             </p>
             {s.title && <h2 className="mt-1 text-xl font-bold">{s.title}</h2>}
             <p className="mt-3 text-2xl leading-snug sm:text-3xl">{s.instruction}</p>
-            {(s.temperature_c != null || s.speed) && (
-              <div className="mt-5 flex flex-wrap gap-2">
-                {s.temperature_c != null && (
-                  <span className="flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1.5 font-semibold text-orange-800">
-                    <Thermometer className="size-5" /> {s.temperature_c} °C
-                  </span>
-                )}
-                {s.speed && <span className="rounded-full bg-stone-200 px-3 py-1.5 font-semibold text-stone-700">Velocidad {s.speed}</span>}
-              </div>
-            )}
+            <div className="mt-5">
+              <StepParams step={s} size="lg" hideTime />
+            </div>
             {s.duration_seconds ? (
               <div className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
                 <span className={`font-mono text-6xl font-bold tabular-nums ${stepTimer?.done ? 'animate-pulse text-red-600' : ''}`}>
