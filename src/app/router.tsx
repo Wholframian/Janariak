@@ -9,7 +9,7 @@ import { InvitePage } from '@/features/household/InvitePage'
 import { RecipesPage } from '@/features/recipes/RecipesPage'
 import { RecipePage } from '@/features/recipes/RecipePage'
 import { RecipeEditPage } from '@/features/recipes/RecipeEditPage'
-import { ComingSoon } from '@/pages/ComingSoon'
+import { PantryPage } from '@/features/pantry/PantryPage'
 import { NotFound } from '@/pages/NotFound'
 
 export const router = createBrowserRouter(
@@ -29,14 +29,7 @@ export const router = createBrowserRouter(
             { path: 'recetas/nueva', element: <RecipeEditPage /> },
             { path: 'recetas/:recipeId', element: <RecipePage /> },
             { path: 'recetas/:recipeId/editar', element: <RecipeEditPage /> },
-            {
-              path: 'despensa',
-              element: (
-                <ComingSoon title="Despensa">
-                  Aquí aparecerá lo que tienes en casa. Lo que marques como comprado entrará solo (Fase 2).
-                </ComingSoon>
-              ),
-            },
+            { path: 'despensa', element: <PantryPage /> },
           ],
         },
       ],
