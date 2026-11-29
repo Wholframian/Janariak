@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
-import { KeyRound, Mail, ShoppingBasket } from 'lucide-react'
+import { KeyRound, LockKeyhole, Mail, ShoppingBasket } from 'lucide-react'
 import { appUrl, initialAuthError, supabase } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
 
-type Step = 'email' | 'code'
+type Step = 'email' | 'code' | 'password'
 
 const inputClass =
   'rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
@@ -14,14 +14,23 @@ const buttonClass =
 const ERRORS: Record<string, string> = {
   'Email link is invalid or has expired': 'El enlace ha caducado o ya se usó. Pide uno nuevo.',
   'Token has expired or is invalid': 'El código ha caducado o no es correcto. Pide uno nuevo.',
+  'Invalid login credentials': 'El correo o la contraseña no son correctos.',
+  'Email not confirmed': 'Este correo aún no está confirmado.',
+  'User already registered': 'Ya existe una cuenta con este correo. Entra con tu contraseña.',
+  'Password should be at least 6 characters.': 'La contraseña debe tener al menos 6 caracteres.',
 }
-const translate = (message: string) => ERRORS[message] ?? message
+const translate = (message: string) =>
+  /rate limit/i.test(message)
+    ? 'Se han enviado demasiados correos. Espera un rato o entra con contraseña.'
+    : (ERRORS[message] ?? message)
 
 export function LoginPage() {
   const { session } = useAuth()
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
+  const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(initialAuthError ? translate(initialAuthError) : null)
 
@@ -47,6 +56,33 @@ export function LoginPage() {
     const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' })
     setBusy(false)
     if (error) setError(translate(error.message))
+  }
+
+  async function signInWithPassword(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    if (creating) {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: appUrl() },
+      })
+      setBusy(false)
+      if (error) setError(translate(error.message))
+      else if (!data.session) setError('Cuenta creada. Revisa tu correo para confirmarla antes de entrar.')
+      return
+    }
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    setBusy(false)
+    if (error) setError(translate(error.message))
+  }
+
+  function goTo(next: Step) {
+    setStep(next)
+    setCode('')
+    setPassword('')
+    setError(null)
   }
 
   return (
@@ -79,6 +115,60 @@ export function LoginPage() {
             <Mail className="size-5" />
             {busy ? 'Enviando…' : 'Recibir enlace y código'}
           </button>
+          <button
+            type="button"
+            onClick={() => goTo('password')}
+            className="text-sm font-medium text-brand-700 underline"
+          >
+            Prefiero entrar con contraseña
+          </button>
+        </form>
+      ) : step === 'password' ? (
+        <form onSubmit={signInWithPassword} className="flex flex-col gap-3">
+          <label htmlFor="email-pw" className="text-sm font-medium text-stone-700">
+            Correo electrónico
+          </label>
+          <input
+            id="email-pw"
+            type="email"
+            required
+            autoComplete="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="tu@correo.com"
+            className={inputClass}
+          />
+          <label htmlFor="password" className="text-sm font-medium text-stone-700">
+            Contraseña
+          </label>
+          <input
+            id="password"
+            type="password"
+            required
+            autoComplete={creating ? 'new-password' : 'current-password'}
+            minLength={creating ? 6 : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={inputClass}
+          />
+          <button type="submit" disabled={busy} className={buttonClass}>
+            <LockKeyhole className="size-5" />
+            {busy ? 'Un momento…' : creating ? 'Crear cuenta' : 'Entrar'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCreating(!creating)
+              setError(null)
+            }}
+            className="text-sm font-medium text-brand-700 underline"
+          >
+            {creating ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}
+          </button>
+          <button type="button" onClick={() => goTo('email')} className="text-sm font-medium text-brand-700 underline">
+            Prefiero recibir un enlace por correo
+          </button>
         </form>
       ) : (
         <form onSubmit={verifyCode} className="flex flex-col gap-3">
@@ -105,15 +195,7 @@ export function LoginPage() {
             <KeyRound className="size-5" />
             {busy ? 'Comprobando…' : 'Entrar'}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setStep('email')
-              setCode('')
-              setError(null)
-            }}
-            className="text-sm font-medium text-brand-700 underline"
-          >
+          <button type="button" onClick={() => goTo('email')} className="text-sm font-medium text-brand-700 underline">
             Usar otro correo o reenviar
           </button>
         </form>
