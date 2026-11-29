@@ -1,0 +1,213 @@
+-- =====================================================================
+-- Janariak · pruebas de base de datos
+-- Se ejecuta con psql contra una base con las migraciones y seed.sql
+-- aplicados (por ejemplo, la local de `supabase start`). Todo ocurre en
+-- una transacción que se deshace al final: no deja datos.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/db_test.sql
+-- =====================================================================
+\set QUIET on
+begin;
+
+-- Dos usuarios de prueba: Ana y Bruno
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'ana@test.local',   '{"name":"Ana"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'bruno@test.local', '{"name":"Bruno"}');
+
+-- Utilidad: actuar como un usuario autenticado
+create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', uid::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+grant execute on function pg_temp.login(uuid) to authenticated;
+
+-- 1. El alta crea perfil, hogar y lista por defecto -------------------
+do $$
+declare v_hid uuid; v_list uuid;
+begin
+  select default_household_id into v_hid from public.profiles where id = '00000000-0000-0000-0000-00000000000a';
+  assert v_hid is not null, 'Ana debería tener hogar por defecto';
+  select id into v_list from public.lists where household_id = v_hid and is_default;
+  assert v_list is not null, 'Ana debería tener una lista por defecto';
+  assert (select role from public.household_members where household_id = v_hid
+          and user_id = '00000000-0000-0000-0000-00000000000a') = 'owner', 'Ana debería ser propietaria';
+  perform set_config('test.ana_hid', v_hid::text, true);
+  perform set_config('test.ana_list', v_list::text, true);
+end $$;
+
+-- 2. Ana crea una receta y llena su despensa ----------------------------
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+declare v_r uuid; v_hid uuid := current_setting('test.ana_hid')::uuid;
+  ing_id uuid;
+begin
+  assert (select count(*) from public.lists) = 1, 'Ana solo debería ver su lista';
+  assert (select count(*) from public.categories) >= 10, 'Las categorías deberían ser legibles';
+
+  insert into public.recipes (household_id, title, servings, prep_minutes, cook_minutes)
+  values (v_hid, 'Espaguetis con tomate', 4, 10, 20) returning id into v_r;
+  perform set_config('test.recipe', v_r::text, true);
+
+  insert into public.recipe_ingredients (recipe_id, ingredient_id, quantity, unit_code, is_optional, sort_order)
+  select v_r, i.id, v.qty, v.unit, v.opt, v.ord
+    from (values ('Tomate', 4::numeric, 'ud', false, 1),
+                 ('Cebolla', 1, 'ud', false, 2),
+                 ('Ajo', 2, 'diente', false, 3),
+                 ('Espaguetis', 400, 'g', false, 4),
+                 ('Aceite de oliva', 30, 'ml', false, 5),
+                 ('Sal', null, 'pizca', false, 6),
+                 ('Queso parmesano', 40, 'g', true, 7)) v(name, qty, unit, opt, ord)
+    join public.ingredients i on i.name = v.name and i.household_id is null;
+  assert (select count(*) from public.recipe_ingredients where recipe_id = v_r) = 7, 'La receta debería tener 7 ingredientes';
+
+  insert into public.recipe_steps (recipe_id, position, instruction, duration_seconds, temperature_c, speed)
+  values (v_r, 1, 'Sofríe la cebolla y el ajo', 300, 120, 'cuchara'),
+         (v_r, 2, 'Añade el tomate y cocina', 900, 100, '1'),
+         (v_r, 3, 'Cuece la pasta y mezcla', 600, null, null);
+
+  -- Despensa: 2 cebollas y 0,2 kg de espaguetis
+  insert into public.pantry_items (household_id, ingredient_id, quantity, unit_code)
+  select v_hid, i.id, v.qty, v.unit
+    from (values ('Cebolla', 2::numeric, 'ud'), ('Espaguetis', 0.2, 'kg')) v(name, qty, unit)
+    join public.ingredients i on i.name = v.name and i.household_id is null;
+end $$;
+
+-- 3. Vista previa de disponibilidad -------------------------------------
+do $$
+declare v_r uuid := current_setting('test.recipe')::uuid; v_hid uuid := current_setting('test.ana_hid')::uuid;
+begin
+  assert (select status from public.recipe_availability(v_r, v_hid, 2::smallint) where name = 'Cebolla') = 'pantry', 'Cebolla debería estar en la despensa';
+  assert (select status from public.recipe_availability(v_r, v_hid, 2::smallint) where name = 'Tomate') = 'missing', 'Tomate debería faltar';
+  assert (select status from public.recipe_availability(v_r, v_hid, 2::smallint) where name = 'Sal') = 'staple', 'La sal es un básico';
+  assert (select quantity from public.recipe_availability(v_r, v_hid, 2::smallint) where name = 'Tomate') = 2, 'Para 2 raciones, 2 tomates';
+end $$;
+
+-- 4. Dirección A: añadir la receta (2 raciones) a la lista --------------
+do $$
+declare v_r uuid := current_setting('test.recipe')::uuid; v_list uuid := current_setting('test.ana_list')::uuid;
+  n int;
+begin
+  select count(*) into n from public.add_recipe_to_list(v_r, v_list, 2::smallint);
+  -- Faltan: 2 tomates y 1 diente de ajo. Cebolla y espaguetis están cubiertos
+  -- por la despensa (200 g = 0,2 kg); aceite y sal son básicos; el queso es opcional.
+  assert n = 2, format('Deberían añadirse 2 artículos, se añadieron %s', n);
+  assert (select li.quantity from public.list_items li join public.ingredients i on i.id = li.ingredient_id
+          where li.list_id = v_list and i.name = 'Tomate') = 2, 'Deberían ser 2 tomates';
+  assert (select li.quantity from public.list_items li join public.ingredients i on i.id = li.ingredient_id
+          where li.list_id = v_list and i.name = 'Ajo') = 1, 'Debería ser 1 diente de ajo';
+  assert (select count(*) from public.list_item_sources where recipe_id = v_r) = 2, 'Cada artículo recuerda su receta';
+
+  -- Volver a añadirla debe fallar
+  begin
+    perform public.add_recipe_to_list(v_r, v_list, 2::smallint);
+    assert false, 'Añadir dos veces la misma receta debería fallar';
+  exception when raise_exception then
+    assert sqlerrm like 'La receta ya está%', sqlerrm;
+  end;
+end $$;
+
+-- 5. Fusionar: un tomate añadido a mano se suma al de la receta ---------
+do $$
+declare v_list uuid := current_setting('test.ana_list')::uuid; v_tomate uuid;
+begin
+  select id into v_tomate from public.ingredients where name = 'Tomate' and household_id is null;
+  insert into public.list_items (list_id, ingredient_id, quantity, unit_code)
+  values (v_list, v_tomate, 1, 'ud')
+  on conflict (list_id, ingredient_id) where not is_checked and ingredient_id is not null
+  do update set quantity = public.list_items.quantity + excluded.quantity;
+  assert (select quantity from public.list_items where list_id = v_list and ingredient_id = v_tomate) = 3,
+    'El tomate debería fusionarse en un solo artículo con 3 ud';
+end $$;
+
+-- 6. Comprar pasa a la despensa ------------------------------------------
+do $$
+declare v_list uuid := current_setting('test.ana_list')::uuid; v_hid uuid := current_setting('test.ana_hid')::uuid;
+  v_tomate uuid;
+begin
+  select id into v_tomate from public.ingredients where name = 'Tomate' and household_id is null;
+  update public.list_items set is_checked = true where list_id = v_list and ingredient_id = v_tomate;
+  assert (select checked_by from public.list_items where list_id = v_list and ingredient_id = v_tomate)
+         = '00000000-0000-0000-0000-00000000000a', 'Debería guardarse quién lo compró';
+  assert (select quantity from public.pantry_items where household_id = v_hid and ingredient_id = v_tomate) = 3,
+    'Los 3 tomates deberían estar en la despensa';
+end $$;
+
+-- 7. Dirección B: sugerencias --------------------------------------------
+do $$
+declare v_hid uuid := current_setting('test.ana_hid')::uuid; s record;
+begin
+  select * into s from public.suggest_recipes(v_hid, 2) where title = 'Espaguetis con tomate';
+  assert found, 'La receta debería sugerirse';
+  -- Requeridos (sin básicos ni opcionales): tomate, cebolla, ajo, espaguetis = 4; falta el ajo
+  assert s.required_count = 4, format('Requeridos: %s', s.required_count);
+  assert s.missing_count = 1, format('Faltantes: %s', s.missing_count);
+  assert (select count(*) from public.suggest_recipes(v_hid, 0)) = 0, 'Con 0 faltantes no debería sugerirse';
+  -- Contando lo pendiente en la lista (el ajo), ya no falta nada
+  assert (select missing_count from public.suggest_recipes(v_hid, 0, true) where title = 'Espaguetis con tomate') = 0,
+    'Con la lista pendiente no debería faltar nada';
+end $$;
+
+-- 8. Buscador -------------------------------------------------------------
+do $$
+declare v_hid uuid := current_setting('test.ana_hid')::uuid;
+begin
+  assert (select name from public.search_ingredients('tomates', v_hid) limit 1) = 'Tomate', 'Alias en plural';
+  assert (select name from public.search_ingredients('cebola', v_hid) limit 1) = 'Cebolla', 'Tolera erratas';
+  assert (select name from public.search_ingredients('champinon', v_hid) limit 1) = 'Champiñones', 'Ignora acentos';
+end $$;
+
+-- 9. Aislamiento: Bruno no ve nada de Ana --------------------------------
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000b'); end $$;
+do $$
+declare v_r uuid := current_setting('test.recipe')::uuid; v_list uuid := current_setting('test.ana_list')::uuid;
+begin
+  assert (select count(*) from public.lists) = 1, 'Bruno solo debería ver su propia lista';
+  assert (select count(*) from public.recipes) = 0, 'Bruno no debería ver la receta de Ana';
+  assert (select count(*) from public.pantry_items) = 0, 'Bruno no debería ver la despensa de Ana';
+  assert (select count(*) from public.profiles) = 1, 'Bruno solo debería ver su perfil';
+  begin
+    perform public.add_recipe_to_list(v_r, v_list);
+    assert false, 'Bruno no debería poder añadir a la lista de Ana';
+  exception when raise_exception then
+    assert sqlerrm in ('Lista no encontrada', 'Receta no encontrada'), sqlerrm;
+  end;
+  update public.list_items set is_checked = false where list_id = v_list;
+  begin
+    insert into public.household_members (household_id, user_id)
+    values (current_setting('test.ana_hid')::uuid, '00000000-0000-0000-0000-00000000000b');
+    assert false, 'Bruno no debería poder unirse sin invitación';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- 10. Invitación: Ana invita, Bruno entra y ve la lista ------------------
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+declare v_code text;
+begin
+  insert into public.household_invites (household_id) values (current_setting('test.ana_hid')::uuid)
+  returning code into v_code;
+  perform set_config('test.code', v_code, true);
+end $$;
+
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000b'); end $$;
+do $$
+begin
+  assert public.accept_invite(current_setting('test.code')) = current_setting('test.ana_hid')::uuid, 'Bruno debería unirse';
+  assert (select count(*) from public.lists) = 2, 'Bruno debería ver su lista y la de Ana';
+  assert (select count(*) from public.recipes) = 1, 'Bruno debería ver la receta del hogar';
+  assert (select count(*) from public.profiles) = 2, 'Bruno debería ver el perfil de Ana';
+  begin
+    perform public.accept_invite(current_setting('test.code'));
+    assert false, 'Una invitación no se puede usar dos veces';
+  exception when raise_exception then null;
+  end;
+end $$;
+
+reset role;
+\echo 'OK: todas las pruebas de base de datos han pasado'
+rollback;

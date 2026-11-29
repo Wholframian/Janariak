@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web (lint, tipos, tests, build)
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://ewtbvxbsrdmdmeovaztv.supabase.co
+      VITE_SUPABASE_ANON_KEY: sb_publishable_Ca8BwC2Oq34YDKOIRgWU8w_HZUQAa91
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  database:
+    name: Base de datos (migraciones y pruebas)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Arrancar Postgres local con migraciones y semillas
+        run: supabase db start
+      - name: Pruebas de RLS y funciones
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/db_test.sql
