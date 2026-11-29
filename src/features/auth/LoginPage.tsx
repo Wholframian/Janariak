@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { KeyRound, LockKeyhole, Mail, ShoppingBasket } from 'lucide-react'
 import { appUrl, initialAuthError, supabase } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
@@ -26,6 +26,8 @@ const translate = (message: string) =>
 
 export function LoginPage() {
   const { session } = useAuth()
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -34,7 +36,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(initialAuthError ? translate(initialAuthError) : null)
 
-  if (session) return <Navigate to="/" replace />
+  if (session) return <Navigate to={from} replace />
 
   async function sendEmail(e: FormEvent) {
     e.preventDefault()

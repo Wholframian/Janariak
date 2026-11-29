@@ -3,6 +3,9 @@ import { AppLayout } from './AppLayout'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ListsPage } from '@/features/lists/ListsPage'
+import { ListPage } from '@/features/lists/ListPage'
+import { HouseholdPage } from '@/features/household/HouseholdPage'
+import { InvitePage } from '@/features/household/InvitePage'
 import { ComingSoon } from '@/pages/ComingSoon'
 import { NotFound } from '@/pages/NotFound'
 
@@ -16,6 +19,9 @@ export const router = createBrowserRouter(
           element: <AppLayout />,
           children: [
             { index: true, element: <ListsPage /> },
+            { path: 'listas/:listId', element: <ListPage /> },
+            { path: 'hogar', element: <HouseholdPage /> },
+            { path: 'invitacion/:code', element: <InvitePage /> },
             {
               path: 'recetas',
               element: (

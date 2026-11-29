@@ -25,7 +25,7 @@ La app es estática: todo se ejecuta en el navegador y la seguridad de los datos
 ```
 supabase/
   migrations/        esquema, RLS + tiempo real, funciones del cruce
-  seed.sql           categorías, unidades y ~150 ingredientes
+  seed.sql           categorías, unidades y ~150 ingredientes con icono (scripts/generate_seed.py)
   tests/db_test.sql  pruebas de RLS y de las funciones (psql)
 src/
   app/               router y layout con la barra inferior

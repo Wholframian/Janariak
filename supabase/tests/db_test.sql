@@ -120,6 +120,25 @@ begin
     'El tomate debería fusionarse en un solo artículo con 3 ud';
 end $$;
 
+-- 5b. add_list_item fusiona ingredientes y artículos libres ------------
+do $$
+declare v_list uuid := current_setting('test.ana_list')::uuid; v_leche uuid; a public.list_items; b public.list_items;
+begin
+  select id into v_leche from public.ingredients where name = 'Leche' and household_id is null;
+  a := public.add_list_item(v_list, v_leche, null, 1, 'l');
+  b := public.add_list_item(v_list, v_leche, null, 500, 'ml');
+  assert a.id = b.id, 'La leche debería fusionarse en el mismo artículo';
+  assert b.quantity = 1.5, format('Deberían ser 1,5 l, son %s', b.quantity);
+  a := public.add_list_item(v_list, null, 'Regalo para Ana');
+  b := public.add_list_item(v_list, null, '  regalo para ana ');
+  assert a.id = b.id, 'Los artículos libres con el mismo nombre se fusionan';
+  begin
+    perform public.add_list_item(v_list);
+    assert false, 'Sin ingrediente ni nombre debería fallar';
+  exception when raise_exception then null;
+  end;
+end $$;
+
 -- 6. Comprar pasa a la despensa ------------------------------------------
 do $$
 declare v_list uuid := current_setting('test.ana_list')::uuid; v_hid uuid := current_setting('test.ana_hid')::uuid;
@@ -172,6 +191,12 @@ begin
     assert false, 'Bruno no debería poder añadir a la lista de Ana';
   exception when raise_exception then
     assert sqlerrm in ('Lista no encontrada', 'Receta no encontrada'), sqlerrm;
+  end;
+  begin
+    perform public.add_list_item(v_list, null, 'Intruso');
+    assert false, 'Bruno no debería poder añadir artículos a la lista de Ana';
+  exception when raise_exception then
+    assert sqlerrm = 'Lista no encontrada', sqlerrm;
   end;
   update public.list_items set is_checked = false where list_id = v_list;
   begin

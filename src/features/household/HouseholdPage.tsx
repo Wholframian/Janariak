@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Check, Copy, Share2, UserPlus } from 'lucide-react'
+import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { appUrl } from '@/lib/supabase'
+import { createInvite, fetchHousehold, useProfile } from './api'
+
+export function HouseholdPage() {
+  const profile = useProfile()
+  const householdId = profile.data?.default_household_id
+  const household = useQuery({
+    queryKey: ['household', householdId],
+    queryFn: () => fetchHousehold(householdId!),
+    enabled: !!householdId,
+  })
+  const [link, setLink] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const invite = useMutation({
+    mutationFn: () => createInvite(householdId!),
+    onSuccess: async (code) => {
+      const url = `${appUrl()}invitacion/${code}`
+      setLink(url)
+      if (navigator.share) {
+        await navigator
+          .share({ title: 'Janariak', text: 'Únete a mi lista de la compra en Janariak', url })
+          .catch(() => undefined)
+      }
+    },
+  })
+
+  if (profile.isPending || household.isPending) return <FullScreenSpinner />
+  if (profile.error || household.error)
+    return <p className="mt-8 text-center text-red-700">No se pudo cargar el hogar.</p>
+
+  return (
+    <section className="flex flex-col gap-4">
+      <h1 className="text-2xl font-bold">🏠 {household.data.name}</h1>
+      <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
+        <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-stone-500">Miembros</h2>
+        <ul className="flex flex-col gap-2">
+          {household.data.household_members.map((m) => (
+            <li key={m.user_id} className="flex items-center justify-between">
+              <span>{m.profile?.display_name || 'Sin nombre'}</span>
+              <span className="text-xs text-stone-500">{m.role === 'owner' ? 'Propietario' : 'Miembro'}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
+        <p className="text-sm text-stone-600">
+          Quien abra el enlace de invitación compartirá contigo las listas, la despensa y las recetas del hogar. Caduca a los 7 días y
+          sirve una sola vez.
+        </p>
+        <button
+          type="button"
+          onClick={() => invite.mutate()}
+          disabled={invite.isPending}
+          className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3 font-semibold text-white disabled:opacity-60"
+        >
+          {link ? <Share2 className="size-5" /> : <UserPlus className="size-5" />}
+          {link ? 'Crear otra invitación' : 'Invitar a alguien'}
+        </button>
+        {link && (
+          <div className="flex items-center gap-2 rounded-xl bg-stone-100 p-2">
+            <code className="flex-1 truncate text-xs">{link}</code>
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(link)
+                setCopied(true)
+              }}
+              className="rounded-lg p-2 text-stone-600 hover:bg-stone-200"
+              aria-label="Copiar enlace"
+            >
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            </button>
+          </div>
+        )}
+        {invite.error && <p className="text-sm text-red-700">No se pudo crear la invitación: {invite.error.message}</p>}
+      </div>
+    </section>
+  )
+}
