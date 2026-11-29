@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import { Clock } from 'lucide-react'
-import { formatMinutes, imageUrl, totalMinutes, type RecipeSummary } from './api'
+import { DIFFICULTY_LABEL, formatMinutes, imageUrl, totalMinutes, type Difficulty, type RecipeSummary } from './api'
 
+const DOT: Record<Difficulty, string> = { easy: 'bg-emerald-500', medium: 'bg-amber-500', hard: 'bg-rose-500' }
 const TINTS = ['bg-amber-50', 'bg-emerald-50', 'bg-orange-50', 'bg-sky-50', 'bg-rose-50', 'bg-lime-50', 'bg-violet-50', 'bg-yellow-50']
 const tint = (s: string) => TINTS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % TINTS.length]
 
@@ -30,11 +31,19 @@ export function RecipeCard({ recipe: r, mine }: { recipe: RecipeSummary; mine: b
       </div>
       <div className="flex flex-1 flex-col gap-0.5 p-2">
         <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-stone-800">{r.title}</span>
-        {mins > 0 && (
-          <span className="mt-auto flex items-center gap-1 text-[11px] text-stone-500">
-            <Clock className="size-3" aria-hidden /> {formatMinutes(mins)}
-          </span>
-        )}
+        <span className="mt-auto flex items-center gap-1.5 text-[11px] text-stone-500">
+          {mins > 0 && (
+            <span className="flex items-center gap-0.5">
+              <Clock className="size-3" aria-hidden /> {formatMinutes(mins)}
+            </span>
+          )}
+          {r.difficulty && (
+            <span className="ml-auto flex items-center gap-1" title={`Dificultad ${DIFFICULTY_LABEL[r.difficulty].toLowerCase()}`}>
+              <span className={`size-2 rounded-full ${DOT[r.difficulty]}`} aria-hidden />
+              <span className="hidden min-[420px]:inline">{DIFFICULTY_LABEL[r.difficulty]}</span>
+            </span>
+          )}
+        </span>
       </div>
     </Link>
   )

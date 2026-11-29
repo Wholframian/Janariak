@@ -1,5 +1,5 @@
 import sys
-EMOJI={'Tomate': '🍅', 'Tomate cherry': '🍅', 'Cebolla': '🧅', 'Cebolla morada': '🧅', 'Cebolleta': '🧅', 'Puerro': '🥬', 'Ajo': '🧄', 'Patata': '🥔', 'Boniato': '🍠', 'Zanahoria': '🥕', 'Calabacín': '🥒', 'Berenjena': '🍆', 'Pimiento rojo': '🫑', 'Pimiento verde': '🫑', 'Pepino': '🥒', 'Lechuga': '🥬', 'Canónigos': '🥗', 'Rúcula': '🥗', 'Espinacas': '🥬', 'Brócoli': '🥦', 'Coliflor': '🥦', 'Champiñones': '🍄', 'Calabaza': '🎃', 'Judías verdes': '🫛', 'Apio': '🥬', 'Aguacate': '🥑', 'Limón': '🍋', 'Lima': '🍋', 'Naranja': '🍊', 'Manzana': '🍎', 'Pera': '🍐', 'Plátano': '🍌', 'Fresas': '🍓', 'Uvas': '🍇', 'Melón': '🍈', 'Sandía': '🍉', 'Piña': '🍍', 'Kiwi': '🥝', 'Perejil': '🌿', 'Cilantro': '🌿', 'Albahaca': '🌿', 'Jengibre': '🫚', 'Pechuga de pollo': '🍗', 'Muslos de pollo': '🍗', 'Pollo entero': '🐔', 'Carne picada': '🥩', 'Ternera': '🥩', 'Lomo de cerdo': '🥩', 'Costillas de cerdo': '🍖', 'Chorizo': '🌭', 'Jamón serrano': '🍖', 'Jamón cocido': '🥓', 'Bacon': '🥓', 'Salchichas': '🌭', 'Salmón': '🐟', 'Merluza': '🐟', 'Bacalao': '🐟', 'Gambas': '🦐', 'Mejillones': '🦪', 'Calamares': '🦑', 'Huevos': '🥚', 'Leche': '🥛', 'Nata para cocinar': '🥛', 'Mantequilla': '🧈', 'Yogur natural': '🥛', 'Queso rallado': '🧀', 'Queso parmesano': '🧀', 'Mozzarella': '🧀', 'Queso curado': '🧀', 'Queso fresco': '🧀', 'Queso crema': '🧀', 'Pan de barra': '🥖', 'Pan de molde': '🍞', 'Pan rallado': '🍞', 'Tortillas de trigo': '🫓', 'Masa de pizza': '🍕', 'Hojaldre': '🥐', 'Arroz': '🍚', 'Espaguetis': '🍝', 'Macarrones': '🍝', 'Fideos': '🍜', 'Lasaña': '🍝', 'Garbanzos': '🫘', 'Lentejas': '🫘', 'Alubias': '🫘', 'Harina': '🌾', 'Azúcar': '🍬', 'Levadura': '🧁', 'Tomate triturado': '🥫', 'Atún en lata': '🥫', 'Caldo de pollo': '🍲', 'Aceitunas': '🫒', 'Maíz dulce': '🌽', 'Chocolate negro': '🍫', 'Cacao en polvo': '🍫', 'Avena': '🥣', 'Galletas': '🍪', 'Frutos secos': '🥜', 'Miel': '🍯', 'Aceite de oliva': '🫒', 'Aceite de girasol': '🌻', 'Sal': '🧂', 'Pimienta negra': '🧂', 'Agua': '💧', 'Vinagre': '🍶', 'Pimentón': '🌶️', 'Comino': '🧂', 'Orégano': '🌿', 'Laurel': '🍃', 'Tomillo': '🌿', 'Romero': '🌿', 'Canela': '🧂', 'Curry': '🍛', 'Azafrán': '🌼', 'Nuez moscada': '🌰', 'Salsa de soja': '🍶', 'Mayonesa': '🥚', 'Mostaza': '🌭', 'Ketchup': '🍅', 'Vino blanco': '🍷', 'Guisantes congelados': '🫛', 'Verduras congeladas': '🧊', 'Helado': '🍨', 'Pizza congelada': '🍕', 'Agua mineral': '💧', 'Zumo': '🧃', 'Refrescos': '🥤', 'Cerveza': '🍺', 'Vino tinto': '🍷', 'Café': '☕', 'Té': '🍵', 'Detergente': '🧴', 'Lavavajillas': '🧽', 'Lejía': '🧴', 'Limpiador multiusos': '🧴', 'Bayetas': '🧽', 'Bolsas de basura': '🗑️', 'Papel de cocina': '🧻', 'Papel higiénico': '🧻', 'Gel de ducha': '🧼', 'Champú': '🧴', 'Pasta de dientes': '🪥', 'Desodorante': '🧴', 'Pañuelos': '🤧', 'Pilas': '🔋', 'Papel de aluminio': '📦', 'Papel de horno': '📦', 'Almejas': '🐚', 'Bizcochos de soletilla': '🍪', 'Bonito': '🐟', 'Caldo de pescado': '🍲', 'Guindilla': '🌶️', 'Harina de fuerza': '🌾', 'Leche condensada': '🥫', 'Leche de coco': '🥥', 'Mascarpone': '🧀', 'Piñones': '🌰', 'Tahini': '🫙'}
+EMOJI={'Tomate': '🍅', 'Tomate cherry': '🍅', 'Cebolla': '🧅', 'Cebolla morada': '🧅', 'Cebolleta': '🧅', 'Puerro': '🥬', 'Ajo': '🧄', 'Patata': '🥔', 'Boniato': '🍠', 'Zanahoria': '🥕', 'Calabacín': '🥒', 'Berenjena': '🍆', 'Pimiento rojo': '🫑', 'Pimiento verde': '🫑', 'Pepino': '🥒', 'Lechuga': '🥬', 'Canónigos': '🥗', 'Rúcula': '🥗', 'Espinacas': '🥬', 'Brócoli': '🥦', 'Coliflor': '🥦', 'Champiñones': '🍄', 'Calabaza': '🎃', 'Judías verdes': '🫛', 'Apio': '🥬', 'Aguacate': '🥑', 'Limón': '🍋', 'Lima': '🍋', 'Naranja': '🍊', 'Manzana': '🍎', 'Pera': '🍐', 'Plátano': '🍌', 'Fresas': '🍓', 'Uvas': '🍇', 'Melón': '🍈', 'Sandía': '🍉', 'Piña': '🍍', 'Kiwi': '🥝', 'Perejil': '🌿', 'Cilantro': '🌿', 'Albahaca': '🌿', 'Jengibre': '🫚', 'Pechuga de pollo': '🍗', 'Muslos de pollo': '🍗', 'Pollo entero': '🐔', 'Carne picada': '🥩', 'Ternera': '🥩', 'Lomo de cerdo': '🥩', 'Costillas de cerdo': '🍖', 'Chorizo': '🌭', 'Jamón serrano': '🍖', 'Jamón cocido': '🥓', 'Bacon': '🥓', 'Salchichas': '🌭', 'Salmón': '🐟', 'Merluza': '🐟', 'Bacalao': '🐟', 'Gambas': '🦐', 'Mejillones': '🦪', 'Calamares': '🦑', 'Huevos': '🥚', 'Leche': '🥛', 'Nata para cocinar': '🥛', 'Mantequilla': '🧈', 'Yogur natural': '🥛', 'Queso rallado': '🧀', 'Queso parmesano': '🧀', 'Mozzarella': '🧀', 'Queso curado': '🧀', 'Queso fresco': '🧀', 'Queso crema': '🧀', 'Pan de barra': '🥖', 'Pan de molde': '🍞', 'Pan rallado': '🍞', 'Tortillas de trigo': '🫓', 'Masa de pizza': '🍕', 'Hojaldre': '🥐', 'Arroz': '🍚', 'Espaguetis': '🍝', 'Macarrones': '🍝', 'Fideos': '🍜', 'Lasaña': '🍝', 'Garbanzos': '🫘', 'Lentejas': '🫘', 'Alubias': '🫘', 'Harina': '🌾', 'Azúcar': '🍬', 'Levadura': '🧁', 'Tomate triturado': '🥫', 'Atún en lata': '🥫', 'Caldo de pollo': '🍲', 'Aceitunas': '🫒', 'Maíz dulce': '🌽', 'Chocolate negro': '🍫', 'Cacao en polvo': '🍫', 'Avena': '🥣', 'Galletas': '🍪', 'Frutos secos': '🥜', 'Miel': '🍯', 'Aceite de oliva': '🫒', 'Aceite de girasol': '🌻', 'Sal': '🧂', 'Pimienta negra': '🧂', 'Agua': '💧', 'Vinagre': '🍶', 'Pimentón': '🌶️', 'Comino': '🧂', 'Orégano': '🌿', 'Laurel': '🍃', 'Tomillo': '🌿', 'Romero': '🌿', 'Canela': '🧂', 'Curry': '🍛', 'Azafrán': '🌼', 'Nuez moscada': '🌰', 'Salsa de soja': '🍶', 'Mayonesa': '🥚', 'Mostaza': '🌭', 'Ketchup': '🍅', 'Vino blanco': '🍷', 'Guisantes congelados': '🫛', 'Verduras congeladas': '🧊', 'Helado': '🍨', 'Pizza congelada': '🍕', 'Agua mineral': '💧', 'Zumo': '🧃', 'Refrescos': '🥤', 'Cerveza': '🍺', 'Vino tinto': '🍷', 'Café': '☕', 'Té': '🍵', 'Detergente': '🧴', 'Lavavajillas': '🧽', 'Lejía': '🧴', 'Limpiador multiusos': '🧴', 'Bayetas': '🧽', 'Bolsas de basura': '🗑️', 'Papel de cocina': '🧻', 'Papel higiénico': '🧻', 'Gel de ducha': '🧼', 'Champú': '🧴', 'Pasta de dientes': '🪥', 'Desodorante': '🧴', 'Pañuelos': '🤧', 'Pilas': '🔋', 'Papel de aluminio': '📦', 'Papel de horno': '📦', 'Almejas': '🐚', 'Bizcochos de soletilla': '🍪', 'Bonito': '🐟', 'Caldo de pescado': '🍲', 'Guindilla': '🌶️', 'Harina de fuerza': '🌾', 'Leche condensada': '🥫', 'Leche de coco': '🥥', 'Mascarpone': '🧀', 'Piñones': '🌰', 'Tahini': '🫙', 'Alcachofas': '🥬', 'Alcaparras': '🫙', 'Alitas de pollo': '🍗', 'Almendras': '🌰', 'Caldo de verduras': '🍲', 'Carcasas de pollo': '🍗', 'Carrilleras': '🥩', 'Dorada': '🐟', 'Eneldo': '🌿', 'Esencia de vainilla': '🍦', 'Gelatina': '🍮', 'Hueso de jamón': '🍖', 'Langostinos': '🦐', 'Lubina': '🐟', 'Masa quebrada': '🥧', 'Menta': '🌿', 'Morcilla': '🌭', 'Nata para montar': '🥛', 'Pan de hamburguesa': '🍔', 'Pimiento choricero': '🌶️', 'Placas de canelones': '🌯', 'Pulpo': '🐙', 'Queso en lonchas': '🧀', 'Remolacha': '🟣', 'Repollo': '🥬', 'Secreto ibérico': '🥩', 'Sepia': '🦑', 'Solomillo de cerdo': '🥩', 'Sésamo': '🌰', 'Tinta de calamar': '🦑', 'Tocino': '🥓', 'Tomate frito': '🥫'}
 cats = [
  ("frutas-verduras","Frutas y verduras","#4CAF50","apple"),
  ("carne-pescado","Carne y pescado","#E53935","beef"),
@@ -183,6 +183,38 @@ ing = [
  ("Piñones",D,"g",0,["piñon"]),
  ("Tahini",D,"bote",0,["tahina","pasta de sésamo"]),
  ("Bizcochos de soletilla",P,"paquete",0,["soletillas","bizcochos"]),
+ ("Alcachofas",F,"ud",0,["alcachofa"]),
+ ("Alcaparras",D,"bote",0,[]),
+ ("Alitas de pollo",C,"g",0,["alitas"]),
+ ("Almendras",D,"g",0,["almendra"]),
+ ("Caldo de verduras",D,"l",0,[]),
+ ("Carcasas de pollo",C,"ud",0,["carcasa de pollo"]),
+ ("Carrilleras",C,"g",0,["carrillada", "carrilleras de cerdo"]),
+ ("Dorada",C,"ud",0,[]),
+ ("Eneldo",E,"manojo",0,[]),
+ ("Esencia de vainilla",D,"bote",0,["vainilla", "aroma de vainilla"]),
+ ("Gelatina",D,"paquete",0,["hojas de gelatina", "cola de pescado"]),
+ ("Hueso de jamón",C,"ud",0,["hueso de caña"]),
+ ("Langostinos",C,"g",0,["langostino"]),
+ ("Lubina",C,"ud",0,[]),
+ ("Masa quebrada",P,"ud",0,[]),
+ ("Menta",F,"manojo",0,["hierbabuena"]),
+ ("Morcilla",C,"ud",0,[]),
+ ("Nata para montar",L,"ml",0,["nata 35%"]),
+ ("Pan de hamburguesa",P,"paquete",0,["panecillos"]),
+ ("Pimiento choricero",E,"ud",0,["carne de pimiento choricero"]),
+ ("Placas de canelones",D,"paquete",0,["canelones"]),
+ ("Pulpo",C,"g",0,[]),
+ ("Queso en lonchas",L,"paquete",0,["queso de sandwich"]),
+ ("Remolacha",F,"ud",0,[]),
+ ("Repollo",F,"ud",0,["col"]),
+ ("Secreto ibérico",C,"g",0,["secreto"]),
+ ("Sepia",C,"g",0,["choco"]),
+ ("Solomillo de cerdo",C,"g",0,["solomillo"]),
+ ("Sésamo",D,"g",0,["semillas de sésamo"]),
+ ("Tinta de calamar",D,"paquete",0,["tinta"]),
+ ("Tocino",C,"g",0,["panceta"]),
+ ("Tomate frito",D,"bote",0,[]),
 ]
 q=lambda s:"'"+s.replace("'","''")+"'"
 out=["-- Janariak · datos semilla: categorías, unidades y catálogo global de ingredientes",
@@ -214,12 +246,14 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from recipes_cocina import COCINA
 from recipes_thermomix import THERMOMIX
+from recipes_cocina2 import COCINA2
+from recipes_thermomix2 import THERMOMIX2
 names={n for n,*_ in ing}
 num=lambda v:"null" if v is None else (str(int(v)) if float(v).is_integer() else str(v))
 nul=lambda v:"null" if v in (None,"") else q(str(v))
 rid=lambda t:f"md5('janariak:' || {q(t)})::uuid"
-recipes=[("cocina",r,[dict(text=a,sec=b,temp=None,vel=None,rev=False,tech=None) for a,b in r["st"]]) for r in COCINA]+\
-        [("thermomix",r,r["st"]) for r in THERMOMIX]
+recipes=[("cocina",r,[dict(text=a,sec=b,temp=None,vel=None,rev=False,tech=None) for a,b in r["st"]]) for r in COCINA+COCINA2]+\
+        [("thermomix",r,r["st"]) for r in THERMOMIX+THERMOMIX2]
 R=[];RI=[];RS=[]
 for method,r,steps in recipes:
   tags="array["+",".join(q(t) for t in r["tags"])+"]::text[]"
