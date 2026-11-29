@@ -13,7 +13,7 @@ interface Props {
 
 export function EditItemSheet({ item, listId, onClose }: Props) {
   return (
-    <BottomSheet open={item != null} onClose={onClose} title={item ? `${itemIcon(item)} ${itemName(item)}` : ''}>
+    <BottomSheet open={item != null} onClose={onClose} title={item ? `${itemIcon(item) ?? ''} ${itemName(item)}`.trim() : ''}>
       {item && <EditForm key={item.id} item={item} listId={listId} onClose={onClose} />}
     </BottomSheet>
   )

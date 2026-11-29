@@ -52,3 +52,35 @@ export async function acceptInvite(code: string): Promise<string> {
   if (error) throw error
   return data as string
 }
+
+export interface HouseholdMember {
+  user_id: string
+  name: string
+  initial: string
+  color: string
+}
+
+/** Un color por persona del hogar, siempre el mismo (por orden de llegada). */
+export const MEMBER_COLORS = ['#E8664A', '#3B82C4', '#9B59B6', '#D4A017', '#16A085', '#C0397B']
+
+export async function fetchMembers(householdId: string): Promise<HouseholdMember[]> {
+  const { data, error } = await supabase
+    .from('household_members')
+    .select('user_id, joined_at, profile:profiles(display_name)')
+    .eq('household_id', householdId)
+    .order('joined_at')
+    .order('user_id')
+  if (error) throw error
+  return (data as unknown as { user_id: string; profile: { display_name: string } | null }[]).map((m, i) => {
+    const name = m.profile?.display_name?.trim() || 'Sin nombre'
+    return { user_id: m.user_id, name, initial: name.charAt(0).toUpperCase(), color: MEMBER_COLORS[i % MEMBER_COLORS.length] }
+  })
+}
+
+export const useMembers = (householdId: string | undefined) =>
+  useQuery({
+    queryKey: ['members', householdId],
+    queryFn: () => fetchMembers(householdId!),
+    enabled: !!householdId,
+    staleTime: 5 * 60_000,
+  })

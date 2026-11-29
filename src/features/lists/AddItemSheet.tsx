@@ -106,7 +106,7 @@ export function AddItemSheet({ open, onClose, listId, householdId, categories, p
           {hits.map((h) => (
             <ItemTile
               key={h.id}
-              icon={h.icon ?? '🛍️'}
+              icon={h.icon}
               name={h.name}
               note={pendingIds.has(h.id) ? 'ya en la lista' : null}
               color={categories.get(h.category_id)?.color ?? '#9E9E9E'}
