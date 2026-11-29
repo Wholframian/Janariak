@@ -54,4 +54,4 @@ npm run db:test         # pruebas de RLS y funciones
 ## Publicación
 
 - Cada push a `main` compila la app y la publica en GitHub Pages (`.github/workflows/deploy.yml`).
-- La base de datos se instaló pegando las migraciones en el SQL Editor de Supabase. `.github/workflows/db-migrate.yml` permite aplicarlas desde GitHub a mano si se añaden los secretos `SUPABASE_ACCESS_TOKEN` y `SUPABASE_DB_PASSWORD`.
+- La base de datos se instaló pegando las migraciones en el SQL Editor de Supabase. Desde entonces GitHub y Supabase están conectados con `.github/workflows/db-migrate.yml`: cada migración nueva que entra en `main` se aplica sola (las cuatro primeras se marcan como ya aplicadas). Necesita los secretos `SUPABASE_ACCESS_TOKEN` y `SUPABASE_DB_PASSWORD`; sin ellos el workflow avisa y no toca nada.
