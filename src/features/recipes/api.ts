@@ -1,9 +1,12 @@
 export { formatDuration, formatMinutes } from './time'
+import { Blend, CookingPot, Flame, Wind } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
 export type Visibility = 'private' | 'household' | 'public'
 export type Difficulty = 'easy' | 'medium' | 'hard'
-export type Method = 'cocina' | 'thermomix'
+export type Method = 'cocina' | 'thermomix' | 'horno' | 'airfryer'
+export const METHODS: Method[] = ['cocina', 'thermomix', 'horno', 'airfryer']
+export const isMethod = (v: string | null): v is Method => !!v && (METHODS as string[]).includes(v)
 
 export interface RecipeSummary {
   id: string
@@ -230,5 +233,6 @@ export const totalMinutes = (r: Pick<RecipeSummary, 'prep_minutes' | 'cook_minut
   (r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)
 
 
-export const METHOD_LABEL: Record<Method, string> = { cocina: 'Cocina', thermomix: 'Thermomix' }
+export const METHOD_LABEL: Record<Method, string> = { cocina: 'Cocina', thermomix: 'Thermomix', horno: 'Horno', airfryer: 'Airfryer' }
+export const METHOD_ICON: Record<Method, typeof Blend> = { cocina: CookingPot, thermomix: Blend, horno: Flame, airfryer: Wind }
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: 'Fácil', medium: 'Media', hard: 'Difícil' }

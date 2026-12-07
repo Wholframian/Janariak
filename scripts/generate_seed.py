@@ -398,7 +398,7 @@ out.append(") as v(name, alias)")
 out.append("join public.ingredients i on i.name = v.name and i.household_id is null")
 out.append("on conflict do nothing;")
 # ---------------------------------------------------------------------
-# Recetario público (Cocina / Thermomix)
+# Recetario público (Cocina / Thermomix / Horno / Airfryer)
 # ---------------------------------------------------------------------
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -409,12 +409,26 @@ from recipes_thermomix2 import THERMOMIX2
 from recipes_mundo_cocina import MUNDO_COCINA
 from recipes_mundo_thermomix import MUNDO_THERMOMIX
 from recipes_thermomix3 import THERMOMIX3
+from recipes_horno import HORNO
+from recipes_airfryer import AIRFRYER
+from recipes_espana import ESPANA_COCINA, ESPANA_HORNO, RETAG
 names={n for n,*_ in ing}
 num=lambda v:"null" if v is None else (str(int(v)) if float(v).is_integer() else str(v))
 nul=lambda v:"null" if v in (None,"") else q(str(v))
 rid=lambda t:f"md5('janariak:' || {q(t)})::uuid"
-recipes=[("cocina",r,[dict(text=a,sec=b,temp=None,vel=None,rev=False,tech=None) for a,b in r["st"]]) for r in COCINA+COCINA2+MUNDO_COCINA]+\
-        [("thermomix",r,r["st"]) for r in THERMOMIX+THERMOMIX2+MUNDO_THERMOMIX+THERMOMIX3]
+plain=lambda st:[dict(text=a,sec=b,temp=None,vel=None,rev=False,tech=None) for a,b in st]
+# Las recetas de cocina que se hacen en el horno (etiqueta «Horno») van a la pestaña Horno
+oven=lambda r:"Horno" in r["tags"]
+nohorno=lambda r:{**r,"tags":[t for t in r["tags"] if t!="Horno"]}
+recipes=[("cocina",r,plain(r["st"])) for r in COCINA+COCINA2+MUNDO_COCINA+ESPANA_COCINA if not oven(r)]+\
+        [("horno",nohorno(r),plain(r["st"])) for r in COCINA+COCINA2+MUNDO_COCINA+ESPANA_COCINA if oven(r)]+\
+        [("thermomix",r,r["st"]) for r in THERMOMIX+THERMOMIX2+MUNDO_THERMOMIX+THERMOMIX3]+\
+        [("horno",r,r["st"]) for r in HORNO+ESPANA_HORNO]+\
+        [("airfryer",r,r["st"]) for r in AIRFRYER]
+# Cocina de origen como primera etiqueta en recetas españolas que ya existían
+recipes=[(m,{**r,"tags":[RETAG[r["t"]]]+r["tags"]} if r["t"] in RETAG and RETAG[r["t"]] not in r["tags"] else r,st) for m,r,st in recipes]
+assert len({r["t"] for _,r,_ in recipes})==len(recipes), "títulos repetidos"
+assert set(RETAG) <= {r["t"] for _,r,_ in recipes}
 R=[];RI=[];RS=[]
 for method,r,steps in recipes:
   tags="array["+",".join(q(t) for t in r["tags"])+"]::text[]"

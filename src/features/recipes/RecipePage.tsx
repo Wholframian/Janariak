@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Blend, ChefHat, Clock, Copy, Gauge, Minus, Pencil, Plus, ShoppingCart, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, ChefHat, Clock, Copy, Gauge, Minus, Pencil, Plus, ShoppingCart, Trash2, Users } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { fetchLists } from '@/features/lists/api'
 import { formatQuantity } from '@/lib/units'
 import { StepParams } from './StepParams'
+import { MethodBadge } from './methods'
 import {
   addRecipeToList,
   copyRecipe,
@@ -95,7 +96,7 @@ export function RecipePage() {
   return (
     <article className="flex flex-col gap-5 pb-6">
       <div className="flex items-center gap-2">
-        <Link to={r.method === 'thermomix' ? '/recetas?ver=thermomix' : '/recetas'} className="-ml-2 rounded-full p-2 text-stone-600 hover:bg-stone-200" aria-label="Volver a recetas">
+        <Link to={r.method === 'cocina' ? '/recetas' : `/recetas?ver=${r.method}`} className="-ml-2 rounded-full p-2 text-stone-600 hover:bg-stone-200" aria-label="Volver a recetas">
           <ArrowLeft className="size-5" />
         </Link>
         <div className="ml-auto flex gap-1">
@@ -144,11 +145,7 @@ export function RecipePage() {
           </div>
         )}
         <header className="flex flex-col gap-2">
-          {r.method === 'thermomix' && (
-            <span className="inline-flex items-center gap-1 self-start rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-violet-800">
-              <Blend className="size-3.5" aria-hidden /> Thermomix
-            </span>
-          )}
+          <MethodBadge method={r.method} />
           <h1 className="text-2xl font-bold leading-tight tracking-tight md:text-3xl">{r.title}</h1>
           {r.description && <p className="text-stone-600">{r.description}</p>}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500">
