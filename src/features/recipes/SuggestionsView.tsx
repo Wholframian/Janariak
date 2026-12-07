@@ -5,6 +5,7 @@ import { Clock } from 'lucide-react'
 import { fetchCatalog } from '@/features/lists/api'
 import { fetchSuggestions, usePantry } from '@/features/pantry/api'
 import { formatMinutes, imageUrl } from './api'
+import { MethodLabel } from './methods'
 
 /** Dirección B: recetas que puedes hacer con lo que hay en casa. */
 export function SuggestionsView({ householdId }: { householdId: string | undefined }) {
@@ -60,7 +61,7 @@ export function SuggestionsView({ householdId }: { householdId: string | undefin
               <div className="flex items-start justify-between gap-2">
                 <span className="flex flex-col">
                   <span className="font-semibold leading-tight">{s.title}</span>
-                  {s.method === 'thermomix' && <span className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">Thermomix</span>}
+                  <MethodLabel method={s.method} />
                 </span>
                 {s.missing_count === 0 ? (
                   <span className="shrink-0 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-800">¡Lo tienes todo!</span>

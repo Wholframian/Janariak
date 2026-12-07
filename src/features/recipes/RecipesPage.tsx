@@ -1,17 +1,16 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Blend, CookingPot, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Blend, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { useProfile } from '@/features/household/api'
-import { DIFFICULTY_LABEL, fetchRecipes, totalMinutes, type Difficulty, type Method, type RecipeSummary } from './api'
+import { DIFFICULTY_LABEL, fetchRecipes, isMethod, METHOD_ICON, METHOD_LABEL, METHODS, totalMinutes, type Difficulty, type Method, type RecipeSummary } from './api'
 import { RecipeCard, RecipeCardSkeleton } from './RecipeCard'
 import { SuggestionsView } from './SuggestionsView'
 
 type Tab = Method | 'sugerencias'
 const TABS: { key: Tab; label: string; icon: typeof Blend }[] = [
-  { key: 'cocina', label: 'Cocina', icon: CookingPot },
-  { key: 'thermomix', label: 'Thermomix', icon: Blend },
+  ...METHODS.map((m) => ({ key: m, label: METHOD_LABEL[m], icon: METHOD_ICON[m] })),
   { key: 'sugerencias', label: '¿Qué cocino?', icon: Sparkles },
 ]
 const MINE = 'mias'
@@ -38,7 +37,7 @@ const DIFF_TONE: Record<Difficulty, string> = {
 // Etiquetas que indican la cocina de origen: van en el panel de filtros, no en los chips
 const CUISINES: Record<string, string> = {
   India: '🇮🇳', Tailandia: '🇹🇭', China: '🇨🇳', Japón: '🇯🇵', Corea: '🇰🇷', Vietnam: '🇻🇳', Indonesia: '🇮🇩',
-  Malasia: '🇲🇾', Filipinas: '🇵🇭', México: '🇲🇽', Perú: '🇵🇪', Venezuela: '🇻🇪', Argentina: '🇦🇷',
+  España: '🇪🇸', 'País Vasco': '⛰️', Malasia: '🇲🇾', Filipinas: '🇵🇭', México: '🇲🇽', Perú: '🇵🇪', Venezuela: '🇻🇪', Argentina: '🇦🇷',
   'Estados Unidos': '🇺🇸', Hawái: '🌺', Italia: '🇮🇹', Francia: '🇫🇷', Grecia: '🇬🇷', Hungría: '🇭🇺', Suecia: '🇸🇪',
   'Reino Unido': '🇬🇧', Turquía: '🇹🇷', Marruecos: '🇲🇦', 'Oriente Medio': '🧆',
 }
@@ -64,7 +63,7 @@ function haystack(r: RecipeSummary) {
 export function RecipesPage() {
   const [params, setParams] = useSearchParams()
   const ver = params.get('ver')
-  const tab: Tab = ver === 'sugerencias' || ver === 'thermomix' ? ver : 'cocina'
+  const tab: Tab = ver === 'sugerencias' || isMethod(ver) ? ver : 'cocina'
   // Los filtros viven en la dirección: al volver de una receta siguen puestos
   const q = params.get('q') ?? ''
   const chip = params.get('cat')
@@ -130,12 +129,16 @@ export function RecipesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ofMethod, chip, diff, cuisine, time, sort, terms, profile?.id],
   )
-  // Al buscar, avisa de lo que hay en la otra pestaña
-  const otherTab: Method = tab === 'thermomix' ? 'cocina' : 'thermomix'
-  const otherCount = useMemo(
-    () => (terms.length ? indexed.filter((x) => x.r.method === otherTab && matchesQuery(x.text)).length : 0),
+  // Al buscar, avisa de lo que hay en las otras pestañas
+  const others = useMemo(
+    () =>
+      terms.length
+        ? METHODS.filter((m) => m !== tab)
+            .map((m) => ({ m, n: indexed.filter((x) => x.r.method === m && matchesQuery(x.text)).length }))
+            .filter((x) => x.n > 0)
+        : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [indexed, otherTab, terms],
+    [indexed, tab, terms],
   )
 
   const panelCount = Number(!!diff) + Number(!!cuisine) + Number(!!time)
@@ -159,14 +162,15 @@ export function RecipesPage() {
         <h1 className="text-2xl font-bold tracking-tight">Recetas</h1>
         <button
           type="button"
-          onClick={() => navigate(`/recetas/nueva${tab === 'thermomix' ? '?metodo=thermomix' : ''}`)}
+          onClick={() => navigate(`/recetas/nueva${isMethod(tab) && tab !== 'cocina' ? `?metodo=${tab}` : ''}`)}
           className="flex items-center gap-1 rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 active:scale-95"
         >
           <Plus className="size-4" /> Nueva
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-stone-200/70 p-1 text-sm font-semibold md:max-w-xl" role="tablist" aria-label="Tipo de receta">
+      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+      <div className="flex min-w-max gap-1 rounded-2xl bg-stone-200/70 p-1 text-sm font-semibold md:min-w-0 md:max-w-3xl" role="tablist" aria-label="Tipo de receta">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -174,14 +178,15 @@ export function RecipesPage() {
             role="tab"
             aria-selected={tab === key}
             onClick={() => selectTab(key)}
-            className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-1 py-2 transition ${
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 transition ${
               tab === key ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900'
             }`}
           >
-            <Icon className="hidden size-4 shrink-0 min-[400px]:block" aria-hidden />
-            <span className="truncate">{label}</span>
+            <Icon className="size-4 shrink-0" aria-hidden />
+            <span>{label}</span>
           </button>
         ))}
+      </div>
       </div>
 
       {tab === 'sugerencias' ? (
@@ -290,18 +295,19 @@ export function RecipesPage() {
             </div>
           )}
 
-          {otherCount > 0 && (
+          {others.map(({ m, n }) => (
             <button
+              key={m}
               type="button"
-              onClick={() => selectTab(otherTab)}
+              onClick={() => selectTab(m)}
               className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-2.5 text-left text-sm text-stone-600 shadow-sm ring-1 ring-stone-200 hover:bg-stone-50"
             >
               <span>
-                También hay <b className="text-stone-900">{otherCount}</b> en {otherTab === 'thermomix' ? 'Thermomix' : 'Cocina'} con «{q.trim()}»
+                También hay <b className="text-stone-900">{n}</b> en {METHOD_LABEL[m]} con «{q.trim()}»
               </span>
               <ArrowRight className="size-4 shrink-0" aria-hidden />
             </button>
-          )}
+          ))}
 
           <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
             {recipes.isPending

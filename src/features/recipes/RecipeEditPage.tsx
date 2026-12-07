@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowLeft, ArrowUp, Blend, CookingPot, ImagePlus, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ImagePlus, Plus, Search, X } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { searchIngredients, useUnits } from '@/features/catalog/api'
 import { useProfile } from '@/features/household/api'
 import { parseTime } from './time'
-import { fetchRecipe, imageUrl, saveRecipe, uploadRecipeImage, type Method, type Recipe, type RecipeDraft, type Visibility } from './api'
+import { fetchRecipe, imageUrl, isMethod, METHOD_ICON, METHOD_LABEL, METHODS, saveRecipe, uploadRecipeImage, type Method, type Recipe, type RecipeDraft, type Visibility } from './api'
 
 const EMPTY: RecipeDraft = {
   title: '',
@@ -82,10 +82,6 @@ const move = <T,>(arr: T[], i: number, d: -1 | 1) => {
   return next
 }
 
-const METHODS: { value: Method; label: string; icon: typeof Blend }[] = [
-  { value: 'cocina', label: 'Cocina', icon: CookingPot },
-  { value: 'thermomix', label: 'Thermomix', icon: Blend },
-]
 
 const showTime = (s: number | null) => (s == null ? '' : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s / 60))
 
@@ -121,7 +117,7 @@ export function RecipeEditPage() {
   const [params] = useSearchParams()
   const [draft, setDraft] = useState<RecipeDraft>(() => ({
     ...EMPTY,
-    method: params.get('metodo') === 'thermomix' ? 'thermomix' : 'cocina',
+    method: isMethod(params.get('metodo')) ? (params.get('metodo') as Method) : 'cocina',
     steps: [newStep()],
   }))
   const [loaded, setLoaded] = useState(!editing)
@@ -180,8 +176,8 @@ export function RecipeEditPage() {
 
       <div className="flex flex-col gap-1">
         <span className="text-sm font-semibold text-stone-600">Tipo</span>
-        <div className="grid grid-cols-2 gap-2">
-          {METHODS.map(({ value, label, icon: Icon }) => (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {METHODS.map((value) => { const Icon = METHOD_ICON[value]; const label = METHOD_LABEL[value]; return (
             <button
               key={value}
               type="button"
@@ -191,7 +187,7 @@ export function RecipeEditPage() {
             >
               <Icon className="size-4" aria-hidden /> {label}
             </button>
-          ))}
+          )})}
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import type { Method } from '@/features/recipes/api'
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -72,7 +73,7 @@ export interface Suggestion {
   missing_count: number
   coverage: number
   missing_ingredient_ids: string[]
-  method: 'cocina' | 'thermomix'
+  method: Method
   emoji: string | null
 }
 

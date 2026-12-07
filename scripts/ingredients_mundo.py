@@ -68,6 +68,12 @@ MUNDO = [
  # Repostería
  ("Cuajada en polvo",D,"paquete",0,["sobres de cuajada","royal cuajada"],"🍮"),
  ("Caramelo líquido",D,"bote",0,["caramelo para flan"],"🍯"),
+ # España y País Vasco (recipes_espana.py)
+ ("Chuletón de vaca",C,"kg",0,["txuleta","chuleta de vaca","chuletón"],"🥩"),
+ ("Pimientos de Gernika",F,"g",0,["pimientos de guernica","pimiento de gernika"],"🫑"),
+ ("Manteca de cerdo",D,"g",0,["manteca","manteca colorá"],"🧈"),
+ ("Miel de caña",D,"bote",0,["melaza de caña","miel de caña de azúcar"],"🍯"),
+ ("Cuajo",L,"botella",0,["cuajo líquido"],"💧"),
 ]
 
 
