@@ -47,7 +47,7 @@ export function WidgetsCard() {
         <div>
           <h2 className="font-semibold">Widgets en la pantalla de inicio</h2>
           <p className="text-sm text-stone-600">
-            Tareas de hoy, compra y agenda en la pantalla de inicio de Android. Desde el widget puedes marcar tareas, tachar lo comprado y añadir a la lista.
+            Calendario del mes, tareas de hoy, compra y agenda en la pantalla de inicio de Android. Desde los widgets puedes ver y añadir eventos, marcar tareas, tachar lo comprado y añadir a la lista.
           </p>
         </div>
       </div>

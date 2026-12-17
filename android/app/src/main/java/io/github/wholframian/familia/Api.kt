@@ -49,4 +49,21 @@ object Api {
     fun toggleChore(ctx: Context, id: String) { rpc("widget_toggle_chore", withToken(ctx, "p_chore" to id)) }
     fun checkItem(ctx: Context, id: String) { rpc("widget_check_item", withToken(ctx, "p_item" to id)) }
     fun addItem(ctx: Context, name: String) { rpc("widget_add_item", withToken(ctx, "p_name" to name)) }
+
+    fun addEvent(ctx: Context, title: String, date: String, time: String?) {
+        rpc("widget_add_event", withToken(ctx, "p_title" to title, "p_date" to date, "p_time" to (time ?: "")))
+    }
+
+    /** Descarga los eventos de la cuadrícula del mes que se está viendo en el widget de calendario. */
+    fun refreshCalendar(ctx: Context) {
+        val (from, to) = CalendarGrid.range(Store.calendarMonth(ctx))
+        try {
+            Store.saveCalendar(ctx, rpc("widget_calendar", withToken(ctx, "p_from" to from.toString(), "p_to" to to.toString())))
+            Store.saveError(ctx, null)
+        } catch (e: NotLinked) {
+            Store.saveError(ctx, e.message)
+        } catch (e: Exception) {
+            Store.saveError(ctx, "Sin conexión · toca ↻ para reintentar")
+        }
+    }
 }

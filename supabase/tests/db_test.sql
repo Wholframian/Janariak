@@ -598,6 +598,32 @@ exception when sqlstate '28000' then null;
 end $$;
 reset role;
 
+
+-- 17. Widget de calendario ------------------------------------------------
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$ begin perform set_config('test.wtok2', public.create_widget_token('Calendario'), true); end $$;
+reset role;
+set role anon;
+do $$
+declare v_tok text := current_setting('test.wtok2'); v jsonb;
+begin
+  perform public.widget_add_event(v_tok, 'Reunión del cole', date '2027-01-13', '18:30');
+  perform public.widget_add_event(v_tok, 'Día sin cole', date '2027-01-14', '');
+  v := public.widget_calendar(v_tok, date '2027-01-01', date '2027-01-31');
+  assert v->'events' @> '[{"title":"Reunión del cole","day":"2027-01-13","time":"18:30"}]', 'evento con hora desde el widget';
+  assert v->'events' @> '[{"title":"Día sin cole","day":"2027-01-14"}]', 'evento de todo el día desde el widget';
+  -- El piano de la sección 14 (martes de enero) sale en sus 4 martes
+  assert (select count(*) from jsonb_array_elements(v->'events') x where x->>'title' = 'Piano') = 4, 'repeticiones en el mes';
+  -- La jornada L-V de la sección 15 empieza el 4 de enero: 20 días laborables en enero
+  assert (select count(*) from jsonb_array_elements(v->'events') x where x->>'title' = 'Trabajo') = 20, 'jornada L-V en el mes';
+  begin
+    perform public.widget_calendar(v_tok, date '2027-01-01', date '2027-06-01');
+    assert false, 'rango demasiado largo';
+  exception when raise_exception then null;
+  end;
+end $$;
+reset role;
+
 reset role;
 \echo 'OK: todas las pruebas de base de datos han pasado'
 rollback;
