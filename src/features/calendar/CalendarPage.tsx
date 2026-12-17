@@ -1,15 +1,15 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Bell, Check, ChevronLeft, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { Avatar } from '@/features/family/Avatar'
 import { useFamily, type FamilyMember } from '@/features/family/api'
-import { addDays, isoWeekday, toDay, type Day } from '@/features/chores/recurrence'
+import { isoWeekday, toDay, type Day } from '@/features/chores/recurrence'
 import { choreIsDue, useChores, useCompletions, type Chore, type Completion } from '@/features/chores/api'
 import { useTypes, type ItemType } from '@/features/family/types'
 import { TypePicker, TypesSheet } from '@/features/family/TypesSheet'
-import { monthGrid, occursOn, REPEAT_LABEL, type EventRepeat } from './recurrence'
+import { fitWeek, layoutWeek, monthGrid, occursOn, REPEAT_LABEL, type EventRepeat } from './recurrence'
 import { byTime, eventColor, REMINDERS, useDeleteEvent, useEvents, useEventsRealtime, useSaveEvent, type EventDraft, type FamilyEvent } from './api'
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -17,19 +17,31 @@ const EMOJIS = ['', '🎂', '🩺', '🦷', '⚽', '🎹', '🏊', '🏫', '✈�
 const fmt = (d: Day, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-ES', o).format(new Date(`${d}T12:00`))
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** Texto blanco u oscuro según lo claro que sea el color de fondo. */
+const inkOn = (hex: string) => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16)
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+  return lum > 0.68 ? '#1c1917' : '#fff'
+}
+
+/** Lo que se pinta en la rejilla del mes: eventos y, si se quiere, un resumen de tareas por día. */
+type Cell = FamilyEvent | { id: string; title: string; chores: number; start_date: Day; end_date: null; repeat_kind: 'none'; repeat_until: null; start_time: string; member_ids: string[]; type_id: null }
+
+const HEAD = 22 // alto del número del día
+const LANE = 17 // alto de cada fila de eventos
+
 export function CalendarPage() {
   const profile = useProfile()
   const hid = profile.data?.default_household_id ?? undefined
   const today = toDay(new Date())
   const [month, setMonth] = useState<Day>(today)
-  const [day, setDay] = useState<Day>(today)
+  const [day, setDay] = useState<Day | null>(null)
   const [person, setPerson] = useState<string | null>(null)
   const [editing, setEditing] = useState<FamilyEvent | 'new' | null>(null)
   const grid = monthGrid(month)
-  const last = grid[grid.length - 1]
-  const rangeEnd = last > addDays(day, 14) ? last : addDays(day, 14)
+  const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7))
   const family = useFamily(hid)
-  const events = useEvents(hid, grid[0], rangeEnd)
+  const events = useEvents(hid, grid[0], grid[grid.length - 1])
   const types = useTypes('event_types', hid)
   const choreTypes = useTypes('chore_types', hid)
   const chores = useChores(hid)
@@ -37,7 +49,16 @@ export function CalendarPage() {
   useEventsRealtime(hid)
   const [typeFilter, setTypeFilter] = useState<string | null>(null)
   const [showTypes, setShowTypes] = useState(false)
-  const [showChores, setShowChores] = useState(true)
+  const [showChores, setShowChores] = useState(false)
+  const [gridH, setGridH] = useState(0)
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const observer = useRef<ResizeObserver | null>(null)
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect()
+    if (!el) return
+    observer.current = new ResizeObserver(([entry]) => setGridH(entry.contentRect.height))
+    observer.current.observe(el)
+  }, [])
 
   const members = useMemo(() => family.data ?? [], [family.data])
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
@@ -53,64 +74,68 @@ export function CalendarPage() {
   )
   const done = completions.data ?? []
   const choresOn = (d: Day) =>
-    showChores && !typeFilter
-      ? (chores.data ?? []).filter((c) => (!person || !c.assignee_id || c.assignee_id === person) && choreIsDue(c, d, done))
-      : []
+    !typeFilter ? (chores.data ?? []).filter((c) => (!person || !c.assignee_id || c.assignee_id === person) && choreIsDue(c, d, done)) : []
   const on = (d: Day) => visible.filter((e) => occursOn(e, d)).sort(byTime)
-  const upcoming = Array.from({ length: 14 }, (_, i) => addDays(day, i + 1))
-    .map((d) => ({ d, list: on(d) }))
-    .filter((x) => x.list.length)
-    .slice(0, 6)
+  const capacity = Math.max(1, Math.floor((gridH / weeks.length - HEAD - 2) / LANE))
 
   const shiftMonth = (n: number) => {
     const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + n, 1)
     setMonth(toDay(d))
   }
+  const title = capital(fmt(month, { month: 'long' })) + ' ' + month.slice(0, 4)
 
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Calendario</h1>
+    <section className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[30rem] flex-col gap-2 md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
+      <div className="flex items-center gap-1">
+        <h1 className="mr-auto text-xl font-bold md:text-2xl">{title}</h1>
+        <button
+          type="button"
+          onClick={() => setMonth(today)}
+          className="rounded-full px-3 py-1.5 text-sm font-semibold text-stone-600 ring-1 ring-stone-200 transition hover:bg-stone-100 active:scale-95"
+        >
+          Hoy
+        </button>
+        <button type="button" onClick={() => shiftMonth(-1)} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Mes anterior">
+          <ChevronLeft className="size-5" />
+        </button>
+        <button type="button" onClick={() => shiftMonth(1)} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Mes siguiente">
+          <ChevronRight className="size-5" />
+        </button>
         <button
           type="button"
           onClick={() => setEditing('new')}
-          className="flex items-center gap-1.5 rounded-full bg-brand-700 px-4 py-2 font-semibold text-white shadow-sm transition active:scale-95"
+          className="ml-1 hidden items-center gap-1.5 rounded-full bg-brand-700 px-4 py-2 font-semibold text-white shadow-sm transition active:scale-95 md:flex"
         >
           <Plus className="size-5" /> Nuevo
         </button>
       </div>
 
-      {members.length > 1 && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-          <button
-            type="button"
-            onClick={() => setPerson(null)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ${!person ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-600 ring-stone-200'}`}
-          >
-            Todos
-          </button>
-          {members.map((m) => (
+      {/* Filtros en una sola fila deslizable: personas, tipos y tareas */}
+      <div className="-mx-4 flex shrink-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:px-0">
+        {members.length > 1 &&
+          members.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setPerson(person === m.id ? null : m.id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full bg-white py-1 pl-1 pr-3 text-sm font-semibold ring-1 ${person === m.id ? '' : 'ring-stone-200'}`}
+              aria-pressed={person === m.id}
+              title={m.name}
+              className={`flex shrink-0 items-center gap-1 rounded-full bg-white py-0.5 pl-0.5 text-xs font-semibold ring-1 transition ${person === m.id ? 'pr-2.5' : 'pr-0.5 ring-stone-200'}`}
               style={person === m.id ? { boxShadow: `inset 0 0 0 2px ${m.color}` } : undefined}
             >
-              <Avatar member={m} size="sm" /> {m.name}
+              <Avatar member={m} size="sm" className="!size-6 !text-xs" />
+              {person === m.id && m.name}
             </button>
           ))}
-        </div>
-      )}
-
-      <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+        {members.length > 1 && <span className="mx-0.5 h-5 w-px shrink-0 bg-stone-200" />}
         {typeList.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTypeFilter(typeFilter === t.id ? null : t.id)}
-            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition"
-            style={typeFilter === t.id ? { backgroundColor: t.color, color: '#fff' } : { backgroundColor: `${t.color}1f`, boxShadow: `inset 0 0 0 1.5px ${t.color}` }}
+            aria-pressed={typeFilter === t.id}
+            className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition"
+            style={typeFilter === t.id ? { backgroundColor: t.color, color: inkOn(t.color) } : { backgroundColor: `${t.color}1f`, boxShadow: `inset 0 0 0 1.5px ${t.color}` }}
           >
             {t.emoji} {t.name}
           </button>
@@ -119,109 +144,157 @@ export function CalendarPage() {
           type="button"
           onClick={() => setShowChores(!showChores)}
           aria-pressed={showChores}
-          className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${showChores ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-500 ring-stone-200'}`}
+          className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${showChores ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-500 ring-stone-200'}`}
         >
           🧹 Tareas
         </button>
         <button
           type="button"
           onClick={() => setShowTypes(true)}
-          className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-stone-600 ring-1 ring-stone-200"
+          className="flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-stone-600 ring-1 ring-stone-200"
         >
-          <Settings2 className="size-4" /> Tipos
+          <Settings2 className="size-3.5" /> Tipos
         </button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
-        <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
-          <div className="mb-2 flex items-center justify-between">
-            <button type="button" onClick={() => shiftMonth(-1)} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Mes anterior">
-              <ChevronLeft className="size-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMonth(today)
-                setDay(today)
-              }}
-              className="font-bold"
-            >
-              {capital(fmt(month, { month: 'long', year: 'numeric' }))}
-            </button>
-            <button type="button" onClick={() => shiftMonth(1)} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Mes siguiente">
-              <ChevronRight className="size-5" />
-            </button>
-          </div>
-          <div className="grid grid-cols-7 text-center text-[11px] font-semibold text-stone-400">
-            {WEEK.map((w) => (
-              <span key={w} className="py-1">
-                {w}
-              </span>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-0.5">
-            {grid.map((d) => {
-              const list = on(d)
-              const inMonth = d.slice(0, 7) === month.slice(0, 7)
-              const sel = d === day
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDay(d)}
-                  className={`flex aspect-square flex-col items-center justify-start gap-0.5 rounded-xl pt-1.5 transition md:aspect-[4/3] xl:aspect-auto xl:min-h-24 ${
-                    sel ? 'bg-brand-700 text-white' : d === today ? 'bg-brand-50 text-brand-800' : 'hover:bg-stone-100'
-                  } ${inMonth ? '' : 'opacity-35'}`}
-                >
-                  <span className="text-sm font-semibold">{Number(d.slice(8))}</span>
-                  <span className="flex flex-wrap justify-center gap-0.5 px-0.5 xl:hidden">
-                    {list.slice(0, 4).map((e) => (
-                      <span key={e.id} className="size-1.5 rounded-full" style={{ backgroundColor: sel ? '#fff' : eventColor(e, byId, typesById) }} />
-                    ))}
-                  </span>
-                  {/* En pantallas grandes, el nombre de cada evento con el color de su tipo */}
-                  <span className="hidden w-full flex-col gap-0.5 px-1 xl:flex">
-                    {list.slice(0, 3).map((e) => (
-                      <span
-                        key={e.id}
-                        className="truncate rounded px-1 text-left text-[10px] font-semibold leading-4 text-white"
-                        style={{ backgroundColor: eventColor(e, byId, typesById) }}
-                      >
-                        {e.title}
-                      </span>
-                    ))}
-                    {list.length > 3 && <span className="text-[10px] leading-3 opacity-70">+{list.length - 3}</span>}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+      {/* Mes completo: en cada día, lo que hay (los de varios días, como una barra) */}
+      <div
+        className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden border-y border-stone-200 bg-white md:mx-0 md:rounded-2xl md:border md:shadow-sm"
+        onTouchStart={(ev) => (touch.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY })}
+        onTouchEnd={(ev) => {
+          const t = touch.current
+          touch.current = null
+          if (!t) return
+          const dx = ev.changedTouches[0].clientX - t.x
+          const dy = ev.changedTouches[0].clientY - t.y
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1)
+        }}
+      >
+        <div className="grid shrink-0 grid-cols-7 border-b border-stone-200 text-center text-[11px] font-semibold text-stone-400">
+          {WEEK.map((w) => (
+            <span key={w} className="py-1">
+              {w}
+            </span>
+          ))}
         </div>
-
-        <div className="flex flex-col gap-4">
-          <DayAgenda
-            title={day === today ? 'Hoy' : capital(fmt(day, { weekday: 'long', day: 'numeric', month: 'long' }))}
-            events={on(day)}
-            byId={byId}
-            typesById={typesById}
-            chores={choresOn(day)}
-            choreTypesById={choreTypesById}
-            doneOn={(c) => done.filter((x) => x.chore_id === c.id && x.done_on === day)}
-            onOpen={setEditing}
-          />
-          {upcoming.length > 0 && (
-            <div className="flex flex-col gap-3">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-stone-500">Próximos días</h2>
-              {upcoming.map(({ d, list }) => (
-                <DayAgenda key={d} small title={capital(fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }))} events={list} byId={byId} typesById={typesById} onOpen={setEditing} />
-              ))}
-            </div>
-          )}
+        <div ref={measure} className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+          {weeks.map((week) => {
+            const items: Cell[] = visible
+            const extra: Cell[] = showChores
+              ? week.flatMap((d) => {
+                  const n = choresOn(d).length
+                  return n ? [{ id: `tareas-${d}`, title: `🧹 ${n}`, chores: n, start_date: d, end_date: null, repeat_kind: 'none' as const, repeat_until: null, start_time: '99', member_ids: [], type_id: null }] : []
+                })
+              : []
+            const { shown, hidden, room } = fitWeek(layoutWeek([...items, ...extra], week), 7, capacity)
+            return (
+              <div key={week[0]} className="relative border-b border-stone-100 last:border-b-0">
+                <div className="absolute inset-0 grid grid-cols-7">
+                  {week.map((d, i) => {
+                    const inMonth = d.slice(0, 7) === month.slice(0, 7)
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setDay(d)}
+                        aria-label={capital(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}
+                        className={`flex flex-col items-center pt-0.5 transition hover:bg-stone-50 active:bg-stone-100 ${i ? 'border-l border-stone-100' : ''} ${inMonth ? '' : 'bg-stone-50/70'}`}
+                      >
+                        <span
+                          className={`flex size-[1.15rem] items-center justify-center rounded-full text-[11px] font-semibold leading-none ${
+                            d === today ? 'bg-brand-700 text-white' : inMonth ? 'text-stone-700' : 'text-stone-300'
+                          }`}
+                        >
+                          {Number(d.slice(8))}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {shown.map((s) => {
+                  const it = s.item
+                  const isChores = 'chores' in it
+                  const color = isChores ? '#e7e5e4' : eventColor(it, byId, typesById)
+                  const span = s.to > s.from
+                  const outside = week.slice(s.from, s.to + 1).every((d) => d.slice(0, 7) !== month.slice(0, 7))
+                  return (
+                    <span
+                      key={`${it.id}-${s.from}`}
+                      className={`pointer-events-none absolute truncate px-1 text-[10px] font-semibold leading-[15px] md:text-[11px] ${outside ? 'opacity-50' : ''}`}
+                      style={{
+                        top: HEAD + s.lane * LANE,
+                        height: LANE - 2,
+                        left: `calc(${(s.from / 7) * 100}% + ${s.cutStart ? 0 : 2}px)`,
+                        width: `calc(${((s.to - s.from + 1) / 7) * 100}% - ${(s.cutStart ? 0 : 2) + (s.cutEnd ? 0 : 2)}px)`,
+                        backgroundColor: color,
+                        color: isChores ? '#57534e' : inkOn(color),
+                        borderRadius: `${s.cutStart ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutStart ? 0 : 4}px`,
+                        textAlign: span ? 'center' : 'left',
+                      }}
+                    >
+                      {!isChores && !span && it.start_time && <span className="hidden font-normal opacity-80 md:inline">{it.start_time} </span>}
+                      {!isChores && it.emoji && `${it.emoji} `}
+                      {it.title}
+                    </span>
+                  )
+                })}
+                {hidden.map((n, i) =>
+                  n > 0 ? (
+                    <span
+                      key={i}
+                      className="pointer-events-none absolute text-center text-[10px] font-bold leading-[15px] text-stone-500"
+                      style={{ top: HEAD + room[i] * LANE, left: `${(i / 7) * 100}%`, width: `${100 / 7}%` }}
+                    >
+                      +{n}
+                    </span>
+                  ) : null,
+                )}
+              </div>
+            )
+          })}
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={() => setEditing('new')}
+        aria-label="Nuevo evento"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-2xl bg-brand-700 text-white shadow-lg shadow-brand-900/25 transition active:scale-95 md:hidden"
+      >
+        <Plus className="size-7" />
+      </button>
+
+      {day && !editing && (
+        <BottomSheet open onClose={() => setDay(null)} title={day === today ? 'Hoy' : capital(fmt(day, { weekday: 'long', day: 'numeric', month: 'long' }))}>
+          <div className="flex flex-col gap-3 pb-2">
+            <DayAgenda
+              title=""
+              events={on(day)}
+              byId={byId}
+              typesById={typesById}
+              chores={choresOn(day)}
+              choreTypesById={choreTypesById}
+              doneOn={(c) => done.filter((x) => x.chore_id === c.id && x.done_on === day)}
+              onOpen={setEditing}
+            />
+            <button type="button" onClick={() => setEditing('new')} className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-3 font-semibold text-white active:scale-[0.98]">
+              <Plus className="size-5" /> Añadir este día
+            </button>
+          </div>
+        </BottomSheet>
+      )}
       {showTypes && hid && <TypesSheet table="event_types" householdId={hid} title="Tipos de evento" onClose={() => setShowTypes(false)} />}
-      {editing && hid && <EventSheet householdId={hid} members={members} types={typeList} event={editing === 'new' ? null : editing} defaultDay={day} defaultMember={person} onClose={() => setEditing(null)} />}
+      {editing && hid && (
+        <EventSheet
+          householdId={hid}
+          members={members}
+          types={typeList}
+          event={editing === 'new' ? null : editing}
+          defaultDay={day ?? (month.slice(0, 7) === today.slice(0, 7) ? today : `${month.slice(0, 7)}-01`)}
+          defaultMember={person}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </section>
   )
 }

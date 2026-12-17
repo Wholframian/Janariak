@@ -52,3 +52,63 @@ export const REPEAT_LABEL: Record<EventRepeat, string> = {
   monthly: 'Cada mes',
   yearly: 'Cada año',
 }
+
+/** Un trozo de evento dentro de una semana: del día `from` al `to` (0 = lunes … 6 = domingo), en el carril `lane`. */
+export interface WeekSegment<T> {
+  item: T
+  from: number
+  to: number
+  lane: number
+  /** El evento sigue desde la semana anterior / continúa en la siguiente. */
+  cutStart: boolean
+  cutEnd: boolean
+}
+
+const isSpan = (e: EventTiming) => e.repeat_kind === 'none' && !!e.end_date && e.end_date > e.start_date
+
+/**
+ * Coloca los eventos de una semana en carriles, como en la vista de mes de un calendario:
+ * los de varios días son una sola barra; primero los más largos, luego los de todo el día y luego por hora.
+ */
+export function layoutWeek<T extends EventTiming & { start_time: string | null; title: string }>(items: T[], days: Day[]): WeekSegment<T>[] {
+  const first = days[0]
+  const last = days[days.length - 1]
+  const segs: Omit<WeekSegment<T>, 'lane'>[] = []
+  for (const item of items) {
+    if (isSpan(item)) {
+      if (item.start_date > last || item.end_date! < first) continue
+      const a = item.start_date < first ? first : item.start_date
+      const b = item.end_date! > last ? last : item.end_date!
+      segs.push({ item, from: diffDays(first, a), to: diffDays(first, b), cutStart: item.start_date < first, cutEnd: item.end_date! > last })
+    } else {
+      days.forEach((d, i) => startsOn(item, d) && segs.push({ item, from: i, to: i, cutStart: false, cutEnd: false }))
+    }
+  }
+  segs.sort(
+    (x, y) =>
+      y.to - y.from - (x.to - x.from) ||
+      x.from - y.from ||
+      Number(x.item.start_time !== null) - Number(y.item.start_time !== null) ||
+      (x.item.start_time ?? '').localeCompare(y.item.start_time ?? '') ||
+      x.item.title.localeCompare(y.item.title),
+  )
+  const lanes: boolean[][] = []
+  return segs.map((s) => {
+    let lane = lanes.findIndex((busy) => !busy.slice(s.from, s.to + 1).some(Boolean))
+    if (lane < 0) lane = lanes.push(Array(days.length).fill(false)) - 1
+    for (let i = s.from; i <= s.to; i++) lanes[lane][i] = true
+    return { ...s, lane }
+  })
+}
+
+/**
+ * Con sitio para `capacity` carriles por día: qué trozos se ven y cuántos quedan ocultos cada día (el «+N»).
+ * Si un día no cabe todo, su último carril se reserva para el «+N».
+ */
+export function fitWeek<T>(segs: WeekSegment<T>[], days: number, capacity: number) {
+  const perDay = Array.from({ length: days }, (_, i) => segs.filter((s) => s.from <= i && i <= s.to).length)
+  const room = perDay.map((n) => (n > capacity ? Math.max(capacity - 1, 0) : capacity))
+  const shown = segs.filter((s) => s.lane < Math.min(...room.slice(s.from, s.to + 1)))
+  const hidden = perDay.map((n, i) => n - shown.filter((s) => s.from <= i && i <= s.to).length)
+  return { shown, hidden, room }
+}

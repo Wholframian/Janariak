@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { monthGrid, occursOn, startsOn, type EventTiming } from './recurrence'
+import { fitWeek, layoutWeek, monthGrid, occursOn, startsOn, type EventTiming } from './recurrence'
 
 const e = (p: Partial<EventTiming>): EventTiming => ({ start_date: '2027-01-05', end_date: null, repeat_kind: 'none', repeat_until: null, ...p })
 
@@ -40,5 +40,36 @@ describe('monthGrid', () => {
   })
   it('febrero que empieza en lunes cabe en 4 semanas', () => {
     expect(monthGrid('2027-02-10')).toHaveLength(28)
+  })
+})
+
+describe('vista de mes', () => {
+  const semana = Array.from({ length: 7 }, (_, i) => `2027-04-${String(12 + i).padStart(2, '0')}`) // lunes 12 a domingo 18
+  const ev = (title: string, p: Partial<EventTiming> & { start_time?: string | null }) => ({ title, start_time: null, ...e(p), ...p })
+
+  it('un viaje de varios días es una sola barra y se corta al cambiar de semana', () => {
+    const viaje = ev('Benidorm', { start_date: '2027-04-10', end_date: '2027-04-14' })
+    const [s] = layoutWeek([viaje], semana)
+    expect(s).toMatchObject({ from: 0, to: 2, lane: 0, cutStart: true, cutEnd: false })
+  })
+
+  it('los eventos que se repiten salen en cada día y no se pisan con las barras', () => {
+    const viaje = ev('Benidorm', { start_date: '2027-04-13', end_date: '2027-04-15' })
+    const gym = ev('Gimnasia', { start_date: '2027-04-12', repeat_kind: 'weekly', weekdays: [1, 2, 3], start_time: '18:00' })
+    const segs = layoutWeek([gym, viaje], semana)
+    expect(segs[0]).toMatchObject({ item: viaje, from: 1, to: 3, lane: 0 })
+    expect(segs.filter((s) => s.item === gym).map((s) => [s.from, s.lane])).toEqual([
+      [0, 0],
+      [1, 1],
+      [2, 1],
+    ])
+  })
+
+  it('si no cabe todo, deja sitio para «+N»', () => {
+    const muchos = ['a', 'b', 'c', 'd'].map((t) => ev(t, { start_date: '2027-04-14' }))
+    const { shown, hidden } = fitWeek(layoutWeek(muchos, semana), 7, 3)
+    expect(shown.map((s) => s.item.title)).toEqual(['a', 'b'])
+    expect(hidden[2]).toBe(2)
+    expect(hidden[0]).toBe(0)
   })
 })
