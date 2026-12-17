@@ -1,0 +1,48 @@
+name: App de widgets (Android)
+
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Compilar APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Compilar
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+      - name: Renombrar
+        run: cp android/app/build/outputs/apk/release/app-release.apk familia-widgets.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: familia-widgets
+          path: familia-widgets.apk
+      # En main: se publica siempre en la misma dirección de descarga
+      - name: Publicar descarga
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view widgets-android >/dev/null 2>&1 || \
+            gh release create widgets-android --title "Familia · widgets de Android" \
+              --notes "App para tener los widgets de Familia (tareas, compra y agenda) en Android. Descarga familia-widgets.apk e instálala."
+          gh release upload widgets-android familia-widgets.apk --clobber
