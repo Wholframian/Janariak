@@ -84,3 +84,30 @@ export const useMembers = (householdId: string | undefined) =>
     enabled: !!householdId,
     staleTime: 5 * 60_000,
   })
+
+/** Hogares a los que pertenezco (por si alguien está en más de uno). */
+export const useMyHouseholds = (userId: string | undefined) =>
+  useQuery({
+    queryKey: ['my-households', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('household_members')
+        .select('household_id, joined_at, household:households(name, household_members(profile:profiles(display_name)))')
+        .eq('user_id', userId!)
+        .order('joined_at')
+      if (error) throw error
+      type Row = { household_id: string; household: { name: string; household_members: { profile: { display_name: string } | null }[] } | null }
+      return (data as unknown as Row[]).map((m) => ({
+        id: m.household_id,
+        name: m.household?.name ?? 'Hogar',
+        people: (m.household?.household_members ?? []).map((x) => x.profile?.display_name).filter(Boolean).join(', '),
+      }))
+    },
+  })
+
+/** Cambiar el hogar que se ve en la app. */
+export async function switchHousehold(userId: string, householdId: string) {
+  const { error } = await supabase.from('profiles').update({ default_household_id: householdId }).eq('id', userId)
+  if (error) throw error
+}

@@ -346,6 +346,8 @@ do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000b'); end $
 do $$
 begin
   assert public.accept_invite(current_setting('test.code')) = current_setting('test.ana_hid')::uuid, 'Bruno debería unirse';
+  assert (select default_household_id from public.profiles where id = auth.uid()) = current_setting('test.ana_hid')::uuid,
+         'al aceptar la invitación, Bruno pasa a usar el hogar de Ana';
   assert (select count(*) from public.lists) = 2, 'Bruno debería ver su lista y la de Ana';
   assert (select count(*) from public.recipes where visibility <> 'public') = 1, 'Bruno debería ver la receta del hogar';
   assert (select count(*) from public.profiles) = 2, 'Bruno debería ver el perfil de Ana';
