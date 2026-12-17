@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChefHat, Plus, Search, ShoppingCart } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
+import { ComidasNav } from '@/components/ComidasNav'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { searchIngredients, useCategories, useUnits, type Category } from '@/features/catalog/api'
 import { CategoryChips } from '@/features/catalog/CategoryChips'
@@ -49,6 +50,7 @@ export function PantryPage() {
 
   return (
     <section className="flex flex-col gap-5">
+      <ComidasNav />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Despensa</h1>
         <Link to="/recetas?ver=sugerencias" className="flex items-center gap-1 rounded-full bg-brand-100 px-3 py-2 text-sm font-semibold text-brand-800">

@@ -409,6 +409,129 @@ begin
   if not exists (select 1 from public.households where id = v_other) then raise exception 'se borró un hogar compartido'; end if;
 end $$;
 
+
+-- 13. Familia, tareas y puntos ------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000c', 'carla@test.local', '{"name":"Carla"}');
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+declare v_hid uuid := current_setting('test.ana_hid')::uuid; v_kid uuid; v_chore uuid; v_reward uuid; v_ana uuid;
+begin
+  -- Ana y Bruno (que entró con la invitación) ya son personas del hogar
+  assert (select count(*) from public.family_members where household_id = v_hid and user_id is not null) = 2,
+         'Ana y Bruno deberían tener su persona en la familia';
+  select id into v_ana from public.family_members where household_id = v_hid
+     and user_id = '00000000-0000-0000-0000-00000000000a';
+  assert (select name from public.family_members where id = v_ana) = 'Ana', 'la persona lleva el nombre del perfil';
+
+  insert into public.family_members (household_id, name, emoji, is_child)
+  values (v_hid, 'Ane', '🦄', true) returning id into v_kid;
+
+  insert into public.chores (household_id, title, points, assignee_id, repeat_kind, weekdays)
+  values (v_hid, 'Poner la mesa', 15, v_kid, 'weekly', '{1,3,5}') returning id into v_chore;
+
+  -- El hogar y los puntos los pone la base de datos, no el cliente
+  insert into public.chore_completions (chore_id, member_id, points, household_id)
+  values (v_chore, v_kid, 999, v_hid);
+  assert (select points from public.chore_completions where chore_id = v_chore) = 15, 'los puntos salen de la tarea';
+  begin
+    insert into public.chore_completions (chore_id, member_id) values (v_chore, v_kid);
+    assert false, 'no se puede marcar dos veces el mismo día';
+  exception when unique_violation then null;
+  end;
+
+  insert into public.rewards (household_id, title, cost) values (v_hid, 'Elegir peli', 10) returning id into v_reward;
+  perform public.redeem_reward(v_reward, v_kid);
+  assert (select earned - spent from public.family_points where member_id = v_kid) = 5, 'quedan 5 puntos';
+  begin
+    perform public.redeem_reward(v_reward, v_kid);
+    assert false, 'sin puntos suficientes no se canjea';
+  exception when raise_exception then null;
+  end;
+  perform set_config('test.chore', v_chore::text, true);
+  perform set_config('test.kid', v_kid::text, true);
+end $$;
+
+-- Carla (otro hogar) no ve ni toca nada de la familia de Ana
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000c'); end $$;
+do $$
+declare v_carla_hid uuid; v_ok boolean := false;
+begin
+  assert (select count(*) from public.family_members) = 1, 'Carla solo se ve a sí misma';
+  assert (select count(*) from public.chores) = 0, 'Carla no ve tareas ajenas';
+  assert (select count(*) from public.chore_completions) = 0, 'Carla no ve tareas hechas ajenas';
+  assert (select count(*) from public.family_points where member_id = current_setting('test.kid')::uuid) = 0,
+         'Carla no ve puntos ajenos';
+  begin
+    insert into public.chore_completions (chore_id, member_id)
+    values (current_setting('test.chore')::uuid, current_setting('test.kid')::uuid);
+  exception when insufficient_privilege then v_ok := true;
+  end;
+  assert v_ok, 'Carla no puede marcar tareas de otro hogar';
+  begin
+    insert into public.family_members (household_id, name) values (current_setting('test.ana_hid')::uuid, 'Intrusa');
+    assert false, 'Carla no puede añadir personas a otro hogar';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Bruno deja el hogar de Ana: su persona queda archivada con sus puntos
+reset role;
+delete from public.household_members
+ where household_id = current_setting('test.ana_hid')::uuid and user_id = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  assert (select archived from public.family_members where household_id = current_setting('test.ana_hid')::uuid
+           and user_id = '00000000-0000-0000-0000-00000000000b'), 'Bruno queda archivado';
+end $$;
+
+
+-- 14. Plan de comidas y calendario --------------------------------------
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+declare v_hid uuid := current_setting('test.ana_hid')::uuid; v_list uuid; v_n int; v_e public.events;
+begin
+  insert into public.lists (household_id, name) values (v_hid, 'Semana') returning id into v_list;
+  insert into public.meal_plan (household_id, day, slot, recipe_id, title, servings) values
+    (v_hid, date '2027-01-04', 'cena', current_setting('test.recipe')::uuid, 'Espaguetis con tomate', 2),
+    (v_hid, date '2027-01-05', 'comida', null, 'Sobras', null),
+    (v_hid, date '2027-01-20', 'cena', current_setting('test.recipe')::uuid, 'Espaguetis con tomate', 2);
+  v_n := public.add_meal_plan_to_list(v_list, date '2027-01-04', date '2027-01-10');
+  assert v_n = 1, format('solo una receta en esa semana, no %s', v_n);
+  assert (select count(*) from public.list_items where list_id = v_list) > 0, 'la receta llega a la lista';
+  assert (select added_to_list from public.meal_plan where day = date '2027-01-04'), 'queda marcada como añadida';
+
+  -- Repeticiones
+  insert into public.events (household_id, title, start_date, start_time, repeat_kind, repeat_until)
+  values (v_hid, 'Piano', date '2027-01-05', time '17:30', 'weekly', date '2027-01-31') returning * into v_e;
+  assert (select count(*) from public.event_dates(v_e, date '2027-01-01', date '2027-02-28')) = 4, 'piano: 4 martes de enero';
+  insert into public.events (household_id, title, start_date, repeat_kind)
+  values (v_hid, 'Cumple de Ane', date '2020-03-14', 'yearly') returning * into v_e;
+  assert (select array_agg(d) from public.event_dates(v_e, date '2027-01-01', date '2027-12-31') d) = array[date '2027-03-14'],
+         'cumpleaños una vez al año';
+end $$;
+
+-- Carla no ve el plan ni el calendario de Ana
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000c'); end $$;
+do $$ begin
+  assert (select count(*) from public.meal_plan) = 0, 'Carla no ve el plan de Ana';
+  assert (select count(*) from public.events) = 0, 'Carla no ve el calendario de Ana';
+end $$;
+
+-- Recordatorio: un evento dentro de 30 minutos con aviso 30 minutos antes
+reset role;
+do $$
+declare v_q int := (select count(*) from net.http_request_queue); v_id uuid; v_local timestamp := now() at time zone 'Europe/Madrid' + interval '30 minutes';
+begin
+  insert into public.events (household_id, title, start_date, start_time, remind_minutes)
+  values (current_setting('test.ana_hid')::uuid, 'Dentista', v_local::date, v_local::time, 30) returning id into v_id;
+  assert private.send_event_reminders() = 1, 'se manda el recordatorio';
+  assert private.send_event_reminders() = 0, 'y solo una vez';
+  assert (select count(*) from net.http_request_queue where convert_from(body, 'utf8')::jsonb->>'tag' = 'recordatorio-' || v_id) = 1, 'un recordatorio en la cola';
+  assert (select convert_from(body, 'utf8')::jsonb->'user_ids' from net.http_request_queue where convert_from(body, 'utf8')::jsonb->>'tag' = 'recordatorio-' || v_id)
+         = '["00000000-0000-0000-0000-00000000000a"]'::jsonb, 'el recordatorio va a Ana';
+end $$;
+
 reset role;
 \echo 'OK: todas las pruebas de base de datos han pasado'
 rollback;

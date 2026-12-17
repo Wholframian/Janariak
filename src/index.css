@@ -72,3 +72,14 @@ button, a, [role="tab"] {
     scroll-behavior: auto !important;
   }
 }
+
+/* Aviso de "¡bien hecho!" al marcar una tarea */
+@keyframes cheer {
+  0% { opacity: 0; transform: translateY(16px) scale(0.9); }
+  12% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+.cheer {
+  animation: cheer 1.8s ease-out forwards;
+}

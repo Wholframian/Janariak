@@ -4,6 +4,7 @@ import { Check, Copy, Share2, UserPlus } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { appUrl } from '@/lib/supabase'
 import { PushCard } from '@/features/notifications/PushCard'
+import { FamilyCard } from '@/features/family/FamilyCard'
 import { createInvite, fetchHousehold, useProfile } from './api'
 
 export function HouseholdPage() {
@@ -24,7 +25,7 @@ export function HouseholdPage() {
       setLink(url)
       if (navigator.share) {
         await navigator
-          .share({ title: 'Janariak', text: 'Únete a mi lista de la compra en Janariak', url })
+          .share({ title: 'Janariak', text: 'Únete a nuestro hogar en Janariak', url })
           .catch(() => undefined)
       }
     },
@@ -38,7 +39,7 @@ export function HouseholdPage() {
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <h1 className="text-2xl font-bold">🏠 {household.data.name}</h1>
       <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
-        <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-stone-500">Miembros</h2>
+        <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-stone-500">Cuentas con acceso</h2>
         <ul className="flex flex-col gap-2">
           {household.data.household_members.map((m) => (
             <li key={m.user_id} className="flex items-center justify-between">
@@ -49,11 +50,13 @@ export function HouseholdPage() {
         </ul>
       </div>
 
+      {householdId && <FamilyCard householdId={householdId} />}
+
       <PushCard />
 
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
         <p className="text-sm text-stone-600">
-          Quien abra el enlace de invitación compartirá contigo las listas, la despensa y las recetas del hogar. Caduca a los 7 días y
+          Quien abra el enlace de invitación compartirá contigo las listas, la despensa, las recetas y las tareas del hogar. Caduca a los 7 días y
           sirve una sola vez.
         </p>
         <button

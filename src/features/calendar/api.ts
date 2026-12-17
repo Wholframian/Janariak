@@ -1,0 +1,105 @@
+import { useEffect } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase'
+import type { Day } from '@/features/chores/recurrence'
+import type { EventRepeat, EventTiming } from './recurrence'
+import type { FamilyMember } from '@/features/family/api'
+
+export interface FamilyEvent extends EventTiming {
+  id: string
+  title: string
+  notes: string | null
+  location: string | null
+  emoji: string | null
+  start_time: string | null
+  end_time: string | null
+  member_ids: string[]
+  remind_minutes: number | null
+}
+
+export type EventDraft = Omit<FamilyEvent, 'id'>
+
+const COLS = 'id, title, notes, location, emoji, start_date, start_time, end_date, end_time, repeat_kind, repeat_until, member_ids, remind_minutes'
+
+/** Todos los eventos que pueden caer en [from, to]: los que empiezan dentro y los que se repiten. */
+export const useEvents = (hid: string | undefined, from: Day, to: Day) =>
+  useQuery({
+    queryKey: ['events', hid, from, to],
+    enabled: !!hid,
+    queryFn: async (): Promise<FamilyEvent[]> => {
+      const { data, error } = await supabase
+        .from('events')
+        .select(COLS)
+        .eq('household_id', hid!)
+        .lte('start_date', to)
+        .or(`repeat_kind.neq.none,start_date.gte.${from},end_date.gte.${from}`)
+        .order('start_time', { nullsFirst: true })
+      if (error) throw error
+      return (data as FamilyEvent[]).map((e) => ({ ...e, start_time: e.start_time?.slice(0, 5) ?? null, end_time: e.end_time?.slice(0, 5) ?? null }))
+    },
+  })
+
+export function useEventsRealtime(hid: string | undefined) {
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!hid) return
+    const refresh = () => qc.invalidateQueries({ queryKey: ['events', hid] })
+    const channel = supabase
+      .channel(`events:${hid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, refresh)
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [hid, qc])
+}
+
+export function useSaveEvent(hid: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, draft }: { id?: string; draft: EventDraft }) => {
+      const row = {
+        ...draft,
+        title: draft.title.trim(),
+        notes: draft.notes?.trim() || null,
+        location: draft.location?.trim() || null,
+        end_date: draft.end_date && draft.end_date > draft.start_date ? draft.end_date : null,
+        end_time: draft.start_time ? draft.end_time : null,
+        repeat_until: draft.repeat_kind === 'none' ? null : draft.repeat_until,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid',
+      }
+      const { error } = id ? await supabase.from('events').update(row).eq('id', id) : await supabase.from('events').insert({ ...row, household_id: hid })
+      if (error) throw error
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['events', hid] }),
+  })
+}
+
+export function useDeleteEvent(hid: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('events').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['events', hid] }),
+  })
+}
+
+export const REMINDERS: { value: number | null; label: string }[] = [
+  { value: null, label: 'Sin aviso' },
+  { value: 0, label: 'A la hora' },
+  { value: 15, label: '15 min antes' },
+  { value: 60, label: '1 hora antes' },
+  { value: 1440, label: '1 día antes' },
+]
+
+export type { EventRepeat }
+
+const BRAND = '#2e7d32'
+
+/** Color de un evento: el de su persona si es de una sola; si no, el de la app. */
+export const eventColor = (e: Pick<FamilyEvent, 'member_ids'>, byId: Map<string, FamilyMember>) =>
+  (e.member_ids.length === 1 && byId.get(e.member_ids[0])?.color) || BRAND
+
+export const byTime = (a: FamilyEvent, b: FamilyEvent) => (a.start_time ?? '').localeCompare(b.start_time ?? '')

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ChefHat, Clock, Copy, Gauge, Minus, Pencil, Plus, ShoppingCart, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, ChefHat, Clock, Copy, Gauge, Minus, Pencil, Plus, ShoppingCart, Trash2, Users, CalendarPlus } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { fetchLists } from '@/features/lists/api'
@@ -177,14 +177,22 @@ export function RecipePage() {
       </div>
       {copy.error && <p role="alert" className="text-sm text-red-700">No se pudo copiar: {copy.error.message}</p>}
 
-      {r.recipe_steps.length > 0 && (
+      <div className="flex gap-2">
+        {r.recipe_steps.length > 0 && (
+          <Link
+            to={`/recetas/${r.id}/cocinar?raciones=${servings}`}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-stone-900 py-3.5 text-lg font-semibold text-white shadow transition hover:bg-stone-800 active:scale-[0.99] md:flex-none md:px-8"
+          >
+            <ChefHat className="size-6" /> Cocinar paso a paso
+          </Link>
+        )}
         <Link
-          to={`/recetas/${r.id}/cocinar?raciones=${servings}`}
-          className="flex items-center justify-center gap-2 rounded-2xl bg-stone-900 py-3.5 text-lg font-semibold text-white shadow transition hover:bg-stone-800 active:scale-[0.99] md:self-start md:px-8"
+          to={`/comidas?${new URLSearchParams({ receta: r.id, titulo: r.title })}`}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3.5 font-semibold text-stone-800 shadow-sm ring-1 ring-stone-200 transition hover:bg-stone-50 active:scale-[0.99]"
         >
-          <ChefHat className="size-6" /> Cocinar paso a paso
+          <CalendarPlus className="size-5" /> Al plan
         </Link>
-      )}
+      </div>
 
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-6">
       <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 lg:sticky lg:top-0">

@@ -11,6 +11,10 @@ import { RecipePage } from '@/features/recipes/RecipePage'
 import { RecipeEditPage } from '@/features/recipes/RecipeEditPage'
 import { CookingPage } from '@/features/recipes/CookingPage'
 import { PantryPage } from '@/features/pantry/PantryPage'
+import { TodayPage } from '@/features/today/TodayPage'
+import { ChoresPage } from '@/features/chores/ChoresPage'
+import { MealPlanPage } from '@/features/mealplan/MealPlanPage'
+import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { NotFound } from '@/pages/NotFound'
 
 export const router = createBrowserRouter(
@@ -23,7 +27,11 @@ export const router = createBrowserRouter(
         {
           element: <AppLayout />,
           children: [
-            { index: true, element: <ListsPage /> },
+            { index: true, element: <TodayPage /> },
+            { path: 'tareas', element: <ChoresPage /> },
+            { path: 'calendario', element: <CalendarPage /> },
+            { path: 'comidas', element: <MealPlanPage /> },
+            { path: 'listas', element: <ListsPage /> },
             { path: 'listas/:listId', element: <ListPage /> },
             { path: 'hogar', element: <HouseholdPage /> },
             { path: 'invitacion/:code', element: <InvitePage /> },
