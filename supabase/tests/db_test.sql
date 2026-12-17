@@ -556,6 +556,7 @@ begin
   assert (select count(*) from net.http_request_queue where id > 0) - v_q = 2,
          format('tarea hecha + comida = 2 avisos, no %s', (select count(*) from net.http_request_queue) - v_q);
   -- Resumen de tareas pendientes: una vez al día
+  insert into public.chores (household_id, title, start_date) values (v_hid, 'Sacar la basura', (now() at time zone 'Europe/Madrid')::date);
   delete from private.chore_digest_sent;
   assert private.send_chore_digest(true) >= 1, 'resumen de tareas';
   assert private.send_chore_digest(true) = 0, 'el resumen sale una sola vez al día';
