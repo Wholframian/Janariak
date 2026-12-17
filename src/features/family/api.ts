@@ -60,24 +60,18 @@ export function useArchiveFamilyMember(householdId: string | undefined) {
   })
 }
 
-/** Mantiene familia, tareas y tareas hechas al día en todos los móviles del hogar. */
+/** Mantiene la familia al día en todos los móviles del hogar. */
 export function useFamilyRealtime(householdId: string | undefined) {
   const qc = useQueryClient()
   useEffect(() => {
     if (!householdId) return
     const refresh = () => {
       qc.invalidateQueries({ queryKey: familyKey(householdId) })
-      qc.invalidateQueries({ queryKey: ['chores', householdId] })
-      qc.invalidateQueries({ queryKey: ['chore-completions', householdId] })
-      qc.invalidateQueries({ queryKey: ['family-points', householdId] })
     }
     const filter = `household_id=eq.${householdId}`
     const channel = supabase
       .channel(`family:${householdId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'family_members', filter }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chores', filter }, refresh)
-      // Sin filtro: los borrados (desmarcar) no admiten filtro; RLS ya limita lo que llega
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chore_completions' }, refresh)
       .subscribe()
     const onVisible = () => document.visibilityState === 'visible' && refresh()
     document.addEventListener('visibilitychange', onVisible)

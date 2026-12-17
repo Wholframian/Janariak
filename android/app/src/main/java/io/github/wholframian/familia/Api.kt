@@ -46,7 +46,6 @@ object Api {
         }
     }
 
-    fun toggleChore(ctx: Context, id: String) { rpc("widget_toggle_chore", withToken(ctx, "p_chore" to id)) }
     fun checkItem(ctx: Context, id: String) { rpc("widget_check_item", withToken(ctx, "p_item" to id)) }
     fun addItem(ctx: Context, name: String) { rpc("widget_add_item", withToken(ctx, "p_name" to name)) }
 

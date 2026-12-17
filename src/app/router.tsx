@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -12,7 +12,6 @@ import { RecipeEditPage } from '@/features/recipes/RecipeEditPage'
 import { CookingPage } from '@/features/recipes/CookingPage'
 import { PantryPage } from '@/features/pantry/PantryPage'
 import { TodayPage } from '@/features/today/TodayPage'
-import { ChoresPage } from '@/features/chores/ChoresPage'
 import { MealPlanPage } from '@/features/mealplan/MealPlanPage'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { NotFound } from '@/pages/NotFound'
@@ -28,7 +27,7 @@ export const router = createBrowserRouter(
           element: <AppLayout />,
           children: [
             { index: true, element: <TodayPage /> },
-            { path: 'tareas', element: <ChoresPage /> },
+            { path: 'tareas', element: <Navigate to="/" replace /> },
             { path: 'calendario', element: <CalendarPage /> },
             { path: 'comidas', element: <MealPlanPage /> },
             { path: 'listas', element: <ListsPage /> },

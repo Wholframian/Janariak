@@ -31,7 +31,6 @@ abstract class FamiliaWidget(private val kind: String) : AppWidgetProvider() {
             ACTION_ROW -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return
                 when (intent.getStringExtra(EXTRA_ROW)) {
-                    "chore" -> runAndRefresh(ctx) { Api.toggleChore(ctx, id) }
                     "item" -> runAndRefresh(ctx) { Api.checkItem(ctx, id) }
                 }
             }
@@ -79,7 +78,7 @@ abstract class FamiliaWidget(private val kind: String) : AppWidgetProvider() {
         views.setRemoteAdapter(R.id.list, service)
         views.setEmptyView(R.id.list, R.id.empty)
         views.setTextViewText(R.id.empty, emptyText(data))
-        // Tareas y compra: el toque marca la fila (broadcast). Agenda: abre la app en el navegador.
+        // Compra: el toque marca la fila (broadcast). Agenda: abre la app en el navegador.
         val template = if (rowsOpenApp) {
             PendingIntent.getActivity(ctx, id, Intent(Intent.ACTION_VIEW), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         } else {
@@ -100,7 +99,7 @@ abstract class FamiliaWidget(private val kind: String) : AppWidgetProvider() {
         const val EXTRA_ID = "id"
         const val EXTRA_PATH = "path"
 
-        private val providers = listOf(TareasWidget::class.java, CompraWidget::class.java, AgendaWidget::class.java)
+        private val providers = listOf(CompraWidget::class.java, AgendaWidget::class.java)
 
         /** Repinta todos los widgets de Familia que haya en la pantalla. */
         fun updateAll(ctx: Context) {
@@ -137,17 +136,6 @@ abstract class FamiliaWidget(private val kind: String) : AppWidgetProvider() {
         private fun broadcast(ctx: Context, intent: Intent, id: Int): PendingIntent =
             PendingIntent.getBroadcast(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
-}
-
-class TareasWidget : FamiliaWidget("tareas") {
-    override val title = "🧹 Tareas de hoy"
-    override val path = "tareas"
-    override fun subtitle(data: org.json.JSONObject?): String {
-        val chores = data?.optJSONArray("chores") ?: return "Toca ↻ para cargar"
-        val done = (0 until chores.length()).count { chores.getJSONObject(it).optBoolean("done") }
-        return "$done de ${chores.length()} hechas · toca una para marcarla"
-    }
-    override fun emptyText(data: org.json.JSONObject?) = if (data == null) "Abre la app Familia para vincular" else "Hoy no toca ninguna tarea 🎉"
 }
 
 class CompraWidget : FamiliaWidget("compra") {

@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { CalendarDays, ChefHat, House, ListChecks, ListTodo, LogOut, Package, Sun, UtensilsCrossed } from 'lucide-react'
+import { CalendarDays, ChefHat, House, ListChecks, LogOut, Package, Sun, UtensilsCrossed } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
 const isComidas = (p: string) => p.startsWith('/comidas') || p.startsWith('/recetas') || p.startsWith('/despensa')
@@ -7,18 +8,17 @@ const isComidas = (p: string) => p.startsWith('/comidas') || p.startsWith('/rece
 /** Barra inferior del móvil: Plan, Recetas y Despensa van juntas en «Comidas». */
 const tabs = [
   { to: '/', label: 'Hoy', icon: Sun, match: (p: string) => p === '/' },
-  { to: '/tareas', label: 'Tareas', icon: ListTodo, match: (p: string) => p.startsWith('/tareas') },
   { to: '/calendario', label: 'Calendario', icon: CalendarDays, match: (p: string) => p.startsWith('/calendario') },
   { to: '/comidas', label: 'Comidas', icon: UtensilsCrossed, match: isComidas },
   { to: '/listas', label: 'Compra', icon: ListChecks, match: (p: string) => p.startsWith('/listas') },
 ]
 /** Menú lateral (tablet y ordenador): todo a la vista. */
 const sideTabs = [
-  ...tabs.slice(0, 3),
+  ...tabs.slice(0, 2),
   { to: '/comidas', label: 'Plan de comidas', icon: UtensilsCrossed, match: (p: string) => p.startsWith('/comidas') },
   { to: '/recetas', label: 'Recetas', icon: ChefHat, match: (p: string) => p.startsWith('/recetas') },
   { to: '/despensa', label: 'Despensa', icon: Package, match: (p: string) => p.startsWith('/despensa') },
-  tabs[4],
+  tabs[3],
 ]
 const home = { to: '/hogar', label: 'Mi hogar', icon: House, match: (p: string) => p.startsWith('/hogar') }
 
@@ -31,9 +31,33 @@ function Logo() {
   )
 }
 
+/** Orden de las secciones, para saber hacia qué lado deslizar al cambiar de pantalla. */
+const order = [...sideTabs, home]
+const sectionIndex = (p: string) => order.findIndex((t) => t.match(p))
+const depth = (p: string) => p.split('/').filter(Boolean).length
+
+/** Hacia la derecha al avanzar (pestaña siguiente o detalle), hacia la izquierda al volver. */
+function usePageAnimation(pathname: string) {
+  const prev = useRef(pathname)
+  const anim = useRef('page-in')
+  if (prev.current !== pathname) {
+    const a = prev.current
+    const [ia, ib] = [sectionIndex(a), sectionIndex(pathname)]
+    if (ia === ib || ia < 0 || ib < 0) anim.current = depth(pathname) > depth(a) ? 'page-forward' : depth(pathname) < depth(a) ? 'page-back' : 'page-in'
+    else anim.current = ib > ia ? 'page-forward' : 'page-back'
+    prev.current = pathname
+  }
+  return anim.current
+}
+
 export function AppLayout() {
   const { pathname } = useLocation()
   const signOut = () => supabase.auth.signOut()
+  const anim = usePageAnimation(pathname)
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => {
+    main.current?.scrollTo({ top: 0, behavior: 'instant' })
+  }, [pathname])
 
   return (
     <div className="flex h-full">
@@ -86,14 +110,14 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-4 pb-4 md:px-8 md:pt-[max(env(safe-area-inset-top),1.5rem)]">
-          <div key={pathname.split('/')[1]} className="page-in mx-auto w-full max-w-6xl">
+        <main ref={main} className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-4 pb-4 md:px-8 md:pt-[max(env(safe-area-inset-top),1.5rem)]">
+          <div key={pathname} className={`${anim} mx-auto w-full max-w-6xl`}>
             <Outlet />
           </div>
         </main>
 
         {/* Barra inferior en móvil */}
-        <nav className="grid grid-cols-5 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav className="grid grid-cols-4 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
           {tabs.map(({ to, label, icon: Icon, match }) => {
             const active = match(pathname)
             return (
@@ -102,8 +126,9 @@ export function AppLayout() {
                 to={to}
                 className={`flex flex-col items-center gap-0.5 py-2 text-xs font-medium transition active:scale-95 ${active ? 'text-brand-700' : 'text-stone-500'}`}
               >
-                <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? 'bg-brand-100' : ''}`}>
-                  <Icon className="size-5" aria-hidden />
+                <span className="relative flex h-7 w-14 items-center justify-center">
+                  {active && <span className="tab-pill absolute inset-0 rounded-full bg-brand-100" aria-hidden />}
+                  <Icon className={`relative size-5 ${active ? 'tab-icon' : ''}`} aria-hidden />
                 </span>
                 {label}
               </NavLink>

@@ -41,7 +41,7 @@ export function ListsPage() {
   return (
     <section className="flex flex-col gap-3">
       <h1 className="text-2xl font-bold">Tus listas</h1>
-      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="stagger grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {data.map((list) => (
           <li key={list.id}>
             <Link

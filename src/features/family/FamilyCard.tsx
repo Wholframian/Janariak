@@ -56,7 +56,7 @@ export function FamilyCard({ householdId }: { householdId: string }) {
         </ul>
       )}
       <p className="mt-2 text-xs text-stone-500">
-        Los niños no necesitan cuenta: marcan sus tareas desde el móvil de un adulto o desde una tablet de casa.
+        Los niños no necesitan cuenta: así podéis ponerles sus eventos en el calendario con su color.
       </p>
       {editing && (
         <MemberSheet

@@ -13,7 +13,7 @@ import java.util.Locale
 
 /** Filas de las listas de los widgets, a partir de los últimos datos guardados. */
 class RowsService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(applicationContext, intent.getStringExtra(EXTRA_KIND) ?: "tareas")
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(applicationContext, intent.getStringExtra(EXTRA_KIND) ?: "compra")
 
     data class Row(val title: String, val sub: String, val mark: String, val color: Int, val action: String, val id: String, val done: Boolean = false)
 
@@ -37,11 +37,6 @@ class RowsService : RemoteViewsService() {
         private fun build(data: JSONObject?): List<Row> {
             data ?: return emptyList()
             return when (kind) {
-                "tareas" -> data.optJSONArray("chores").objects().map {
-                    val done = it.optBoolean("done")
-                    val who = it.optString("assignee").takeIf { s -> s.isNotEmpty() && s != "null" } ?: "Cualquiera"
-                    Row("${it.optString("emoji")} ${it.optString("title")}", "$who · +${it.optInt("points")} ⭐", if (done) "✅" else "⬜", color(it.optString("color")), "chore", it.optString("id"), done)
-                }
                 "compra" -> data.optJSONObject("list")?.optJSONArray("items").objects().map {
                     val icon = it.optString("icon").takeIf { s -> s.isNotEmpty() && s != "null" } ?: "•"
                     Row("$icon ${it.optString("name")}", it.optString("qty"), "🛒", 0xFFE8664A.toInt(), "item", it.optString("id"))

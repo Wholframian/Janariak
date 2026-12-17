@@ -10,32 +10,93 @@
   --color-brand-800: #9a3322;
   --color-brand-900: #72271b;
 
-  --animate-page-in: page-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-sheet-up: sheet-up 260ms cubic-bezier(0.2, 0.9, 0.25, 1);
-  --animate-pop-in: pop-in 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
-  --animate-fade-in: fade-in 200ms ease-out;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --animate-page-in: page-in 280ms var(--ease-out-soft);
+  --animate-sheet-up: sheet-up 340ms var(--ease-out-soft);
+  --animate-pop-in: pop-in 260ms var(--ease-out-soft);
+  --animate-fade-in: fade-in 220ms ease-out;
 }
 
 @keyframes page-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes page-from-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes page-from-left {
+  from { opacity: 0; transform: translateX(-28px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes sheet-up {
   from { transform: translateY(100%); }
   to { transform: none; }
 }
+@keyframes sheet-down {
+  from { transform: translateY(var(--drag, 0px)); }
+  to { transform: translateY(100%); }
+}
 @keyframes pop-in {
-  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  from { opacity: 0; transform: scale(0.95) translateY(10px); }
   to { opacity: 1; transform: none; }
+}
+@keyframes pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.97) translateY(6px); }
 }
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
-.page-in {
-  animation: var(--animate-page-in);
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tab-pill {
+  from { transform: scaleX(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes tab-icon {
+  0% { transform: none; }
+  40% { transform: translateY(-3px) scale(1.12); }
+  100% { transform: none; }
+}
+
+/* Cambio de pantalla: hacia los lados entre pestañas y al entrar/salir de un detalle */
+.page-in { animation: var(--animate-page-in); }
+.page-forward { animation: page-from-right 300ms var(--ease-out-soft); }
+.page-back { animation: page-from-left 300ms var(--ease-out-soft); }
+
+/* Hoja inferior al cerrarse */
+.sheet-out { animation: sheet-down 220ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.fade-out { animation: fade-out 220ms ease-in forwards; }
+@media (min-width: 48rem) {
+  .sheet-out { animation: pop-out 180ms ease-in forwards; }
+}
+
+/* Tarjetas y filas que entran una tras otra */
+.stagger > * { animation: rise-in 360ms var(--ease-out-soft) both; }
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; }
+.stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 280ms; }
+
+/* Pestaña activa de la barra inferior */
+.tab-pill { animation: tab-pill 320ms var(--ease-spring); }
+.tab-icon { animation: tab-icon 420ms var(--ease-out-soft); }
+
+/* Mes siguiente / anterior en el calendario */
+.month-next { animation: page-from-right 260ms var(--ease-out-soft); }
+.month-prev { animation: page-from-left 260ms var(--ease-out-soft); }
 
 html, body, #root {
   height: 100%;

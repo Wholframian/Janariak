@@ -59,7 +59,7 @@ export function HouseholdPage() {
 
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
         <p className="text-sm text-stone-600">
-          Quien abra el enlace de invitación compartirá contigo las listas, la despensa, las recetas y las tareas del hogar. Caduca a los 7 días y
+          Quien abra el enlace de invitación compartirá contigo las listas, la despensa, las recetas, el calendario y el plan de comidas del hogar. Caduca a los 7 días y
           sirve una sola vez.
         </p>
         <button

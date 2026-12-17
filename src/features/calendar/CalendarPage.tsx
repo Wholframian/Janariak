@@ -1,12 +1,11 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Bell, Check, ChevronLeft, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
+import { Bell, ChevronLeft, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { Avatar } from '@/features/family/Avatar'
 import { useFamily, type FamilyMember } from '@/features/family/api'
 import { isoWeekday, toDay, type Day } from '@/features/chores/recurrence'
-import { choreIsDue, useChores, useCompletions, type Chore, type Completion } from '@/features/chores/api'
 import { useTypes, type ItemType } from '@/features/family/types'
 import { TypePicker, TypesSheet } from '@/features/family/TypesSheet'
 import { fitWeek, layoutWeek, monthGrid, occursOn, REPEAT_LABEL, type EventRepeat } from './recurrence'
@@ -24,9 +23,6 @@ const inkOn = (hex: string) => {
   return lum > 0.68 ? '#1c1917' : '#fff'
 }
 
-/** Lo que se pinta en la rejilla del mes: eventos y, si se quiere, un resumen de tareas por día. */
-type Cell = FamilyEvent | { id: string; title: string; chores: number; start_date: Day; end_date: null; repeat_kind: 'none'; repeat_until: null; start_time: string; member_ids: string[]; type_id: null }
-
 const HEAD = 22 // alto del número del día
 const LANE = 17 // alto de cada fila de eventos
 
@@ -43,14 +39,11 @@ export function CalendarPage() {
   const family = useFamily(hid)
   const events = useEvents(hid, grid[0], grid[grid.length - 1])
   const types = useTypes('event_types', hid)
-  const choreTypes = useTypes('chore_types', hid)
-  const chores = useChores(hid)
-  const completions = useCompletions(hid, today)
   useEventsRealtime(hid)
   const [typeFilter, setTypeFilter] = useState<string | null>(null)
   const [showTypes, setShowTypes] = useState(false)
-  const [showChores, setShowChores] = useState(false)
   const [gridH, setGridH] = useState(0)
+  const [slide, setSlide] = useState('')
   const touch = useRef<{ x: number; y: number } | null>(null)
   const observer = useRef<ResizeObserver | null>(null)
   const measure = useCallback((el: HTMLDivElement | null) => {
@@ -64,7 +57,6 @@ export function CalendarPage() {
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   const typeList = useMemo(() => types.data ?? [], [types.data])
   const typesById = useMemo(() => new Map(typeList.map((t) => [t.id, t])), [typeList])
-  const choreTypesById = useMemo(() => new Map((choreTypes.data ?? []).map((t) => [t.id, t])), [choreTypes.data])
 
   if (profile.isPending || events.isPending) return <FullScreenSpinner />
   if (events.error) return <p className="mt-8 text-center text-red-700">No se pudo cargar el calendario: {events.error.message}</p>
@@ -72,25 +64,27 @@ export function CalendarPage() {
   const visible = (events.data ?? []).filter(
     (e) => (!person || e.member_ids.length === 0 || e.member_ids.includes(person)) && (!typeFilter || e.type_id === typeFilter),
   )
-  const done = completions.data ?? []
-  const choresOn = (d: Day) =>
-    !typeFilter ? (chores.data ?? []).filter((c) => (!person || !c.assignee_id || c.assignee_id === person) && choreIsDue(c, d, done)) : []
   const on = (d: Day) => visible.filter((e) => occursOn(e, d)).sort(byTime)
   const capacity = Math.max(1, Math.floor((gridH / weeks.length - HEAD - 2) / LANE))
 
   const shiftMonth = (n: number) => {
     const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + n, 1)
+    setSlide(n > 0 ? 'month-next' : 'month-prev')
     setMonth(toDay(d))
+  }
+  const goToday = () => {
+    if (today.slice(0, 7) !== month.slice(0, 7)) setSlide(today > month ? 'month-next' : 'month-prev')
+    setMonth(today)
   }
   const title = capital(fmt(month, { month: 'long' })) + ' ' + month.slice(0, 4)
 
   return (
     <section className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[30rem] flex-col gap-2 md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
       <div className="flex items-center gap-1">
-        <h1 className="mr-auto text-xl font-bold md:text-2xl">{title}</h1>
+        <h1 key={title} className="mr-auto animate-fade-in text-xl font-bold md:text-2xl">{title}</h1>
         <button
           type="button"
-          onClick={() => setMonth(today)}
+          onClick={goToday}
           className="rounded-full px-3 py-1.5 text-sm font-semibold text-stone-600 ring-1 ring-stone-200 transition hover:bg-stone-100 active:scale-95"
         >
           Hoy
@@ -110,7 +104,7 @@ export function CalendarPage() {
         </button>
       </div>
 
-      {/* Filtros en una sola fila deslizable: personas, tipos y tareas */}
+      {/* Filtros en una sola fila deslizable: personas y tipos */}
       <div className="-mx-4 flex shrink-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:px-0">
         {members.length > 1 &&
           members.map((m) => (
@@ -142,14 +136,6 @@ export function CalendarPage() {
         ))}
         <button
           type="button"
-          onClick={() => setShowChores(!showChores)}
-          aria-pressed={showChores}
-          className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${showChores ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-500 ring-stone-200'}`}
-        >
-          🧹 Tareas
-        </button>
-        <button
-          type="button"
           onClick={() => setShowTypes(true)}
           className="flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-stone-600 ring-1 ring-stone-200"
         >
@@ -177,16 +163,9 @@ export function CalendarPage() {
             </span>
           ))}
         </div>
-        <div ref={measure} className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+        <div ref={measure} key={month.slice(0, 7)} className={`grid min-h-0 flex-1 ${slide}`} style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
           {weeks.map((week) => {
-            const items: Cell[] = visible
-            const extra: Cell[] = showChores
-              ? week.flatMap((d) => {
-                  const n = choresOn(d).length
-                  return n ? [{ id: `tareas-${d}`, title: `🧹 ${n}`, chores: n, start_date: d, end_date: null, repeat_kind: 'none' as const, repeat_until: null, start_time: '99', member_ids: [], type_id: null }] : []
-                })
-              : []
-            const { shown, hidden, room } = fitWeek(layoutWeek([...items, ...extra], week), 7, capacity)
+            const { shown, hidden, room } = fitWeek(layoutWeek(visible, week), 7, capacity)
             return (
               <div key={week[0]} className="relative border-b border-stone-100 last:border-b-0">
                 <div className="absolute inset-0 grid grid-cols-7">
@@ -213,8 +192,7 @@ export function CalendarPage() {
                 </div>
                 {shown.map((s) => {
                   const it = s.item
-                  const isChores = 'chores' in it
-                  const color = isChores ? '#e7e5e4' : eventColor(it, byId, typesById)
+                  const color = eventColor(it, byId, typesById)
                   const span = s.to > s.from
                   const outside = week.slice(s.from, s.to + 1).every((d) => d.slice(0, 7) !== month.slice(0, 7))
                   return (
@@ -227,13 +205,13 @@ export function CalendarPage() {
                         left: `calc(${(s.from / 7) * 100}% + ${s.cutStart ? 0 : 2}px)`,
                         width: `calc(${((s.to - s.from + 1) / 7) * 100}% - ${(s.cutStart ? 0 : 2) + (s.cutEnd ? 0 : 2)}px)`,
                         backgroundColor: color,
-                        color: isChores ? '#57534e' : inkOn(color),
+                        color: inkOn(color),
                         borderRadius: `${s.cutStart ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutStart ? 0 : 4}px`,
                         textAlign: span ? 'center' : 'left',
                       }}
                     >
-                      {!isChores && !span && it.start_time && <span className="hidden font-normal opacity-80 md:inline">{it.start_time} </span>}
-                      {!isChores && it.emoji && `${it.emoji} `}
+                      {!span && it.start_time && <span className="hidden font-normal opacity-80 md:inline">{it.start_time} </span>}
+                      {it.emoji && `${it.emoji} `}
                       {it.title}
                     </span>
                   )
@@ -272,9 +250,6 @@ export function CalendarPage() {
               events={on(day)}
               byId={byId}
               typesById={typesById}
-              chores={choresOn(day)}
-              choreTypesById={choreTypesById}
-              doneOn={(c) => done.filter((x) => x.chore_id === c.id && x.done_on === day)}
               onOpen={setEditing}
             />
             <button type="button" onClick={() => setEditing('new')} className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-3 font-semibold text-white active:scale-[0.98]">
@@ -304,9 +279,6 @@ export function DayAgenda({
   events,
   byId,
   typesById,
-  chores = [],
-  choreTypesById,
-  doneOn,
   onOpen,
   small,
 }: {
@@ -314,16 +286,13 @@ export function DayAgenda({
   events: FamilyEvent[]
   byId: Map<string, FamilyMember>
   typesById?: Map<string, ItemType>
-  chores?: Chore[]
-  choreTypesById?: Map<string, ItemType>
-  doneOn?: (c: Chore) => Completion[]
   onOpen?: (e: FamilyEvent) => void
   small?: boolean
 }) {
   return (
     <div className="flex flex-col gap-1.5">
       {title && <h2 className={small ? 'text-sm font-semibold text-stone-600' : 'text-sm font-bold uppercase tracking-wide text-stone-500'}>{title}</h2>}
-      {events.length === 0 && chores.length === 0 && !small && <p className="rounded-2xl bg-white p-4 text-center text-sm text-stone-500 ring-1 ring-stone-200">Nada en el calendario</p>}
+      {events.length === 0 && !small && <p className="rounded-2xl bg-white p-4 text-center text-sm text-stone-500 ring-1 ring-stone-200">Nada en el calendario</p>}
       {events.map((e) => (
         <button
           key={e.id}
@@ -363,26 +332,6 @@ export function DayAgenda({
           </span>
         </button>
       ))}
-      {chores.length > 0 && (
-        <div className="mt-1 flex flex-col gap-1 rounded-2xl bg-white p-2 shadow-sm ring-1 ring-stone-200">
-          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-stone-400">Tareas del día</p>
-          {chores.map((c) => {
-            const t = c.type_id ? choreTypesById?.get(c.type_id) : undefined
-            const who = doneOn?.(c)[0]
-            const m = who ? byId.get(who.member_id) : c.assignee_id ? byId.get(c.assignee_id) : undefined
-            return (
-              <div key={c.id} className="flex items-center gap-2 rounded-xl px-1 py-1 text-sm">
-                <span className="h-5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: t?.color ?? '#d6d3d1' }} />
-                <span>{c.emoji}</span>
-                <span className={`min-w-0 flex-1 truncate ${who ? 'text-stone-400 line-through' : ''}`}>{c.title}</span>
-                {t && <span className="text-[11px] font-semibold" style={{ color: t.color }}>{t.name}</span>}
-                {m && <Avatar member={m} size="sm" className="!size-5 !text-xs" />}
-                {who && <Check className="size-4 text-brand-700" />}
-              </div>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }
