@@ -7,6 +7,8 @@ export interface EventTiming {
   end_date: Day | null
   repeat_kind: EventRepeat
   repeat_until: Day | null
+  /** Para 'weekly': días ISO (1 = lunes … 7 = domingo); vacío = el día de la fecha de inicio. */
+  weekdays?: number[]
 }
 
 /** ¿Empieza el evento (o una de sus repeticiones) ese día? Igual que event_dates() en la base de datos. */
@@ -19,7 +21,7 @@ export function startsOn(e: EventTiming, day: Day): boolean {
     case 'daily':
       return true
     case 'weekly':
-      return isoWeekday(day) === isoWeekday(e.start_date)
+      return e.weekdays?.length ? e.weekdays.includes(isoWeekday(day)) : isoWeekday(day) === isoWeekday(e.start_date)
     case 'monthly':
       return day.slice(8) === e.start_date.slice(8)
     case 'yearly':

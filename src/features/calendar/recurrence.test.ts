@@ -11,6 +11,11 @@ describe('eventos', () => {
     expect(startsOn(piano, '2027-01-06')).toBe(false)
     expect(startsOn(piano, '2027-02-02')).toBe(false)
   })
+  it('jornada de lunes a viernes', () => {
+    const curro = e({ start_date: '2027-01-04', repeat_kind: 'weekly', weekdays: [1, 2, 3, 4, 5] })
+    expect(startsOn(curro, '2027-01-08')).toBe(true) // viernes
+    expect(startsOn(curro, '2027-01-09')).toBe(false) // sábado
+  })
   it('cumpleaños cada año', () => {
     const cumple = e({ start_date: '2020-03-14', repeat_kind: 'yearly' })
     expect(startsOn(cumple, '2027-03-14')).toBe(true)

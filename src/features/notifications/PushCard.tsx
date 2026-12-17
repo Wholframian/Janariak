@@ -58,13 +58,13 @@ export function PushCard() {
       </div>
       {state === 'needs-install' && (
         <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          En iPhone, primero añade Janariak a la pantalla de inicio: pulsa <Share className="inline size-4" aria-label="Compartir" /> y luego
+          En iPhone, primero añade Familia a la pantalla de inicio: pulsa <Share className="inline size-4" aria-label="Compartir" /> y luego
           «Añadir a pantalla de inicio». Ábrela desde ahí y vuelve aquí.
         </p>
       )}
       {state === 'denied' && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          Los avisos están bloqueados para Janariak. Actívalos en los ajustes del navegador o del móvil.
+          Los avisos están bloqueados para Familia. Actívalos en los ajustes del navegador o del móvil.
         </p>
       )}
       {state === 'unsupported' && <p className="text-sm text-stone-500">Este navegador no admite avisos.</p>}

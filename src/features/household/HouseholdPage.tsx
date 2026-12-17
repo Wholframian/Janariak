@@ -25,7 +25,7 @@ export function HouseholdPage() {
       setLink(url)
       if (navigator.share) {
         await navigator
-          .share({ title: 'Janariak', text: 'Únete a nuestro hogar en Janariak', url })
+          .share({ title: 'Familia', text: 'Únete a nuestra familia en la app', url })
           .catch(() => undefined)
       }
     },
