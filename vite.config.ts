@@ -20,9 +20,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Janariak',
-        short_name: 'Janariak',
-        description: 'Lista de la compra, recetas y modo cocina',
+        name: 'Familia',
+        short_name: 'Familia',
+        description: 'Organizador familiar: tareas, calendario, comidas y compra',
         lang: 'es',
         start_url: base,
         scope: base,

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Check, ChevronLeft, ChevronRight, Flame, Plus, Star } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Flame, Plus, Settings2, Star } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { BottomSheet } from '@/components/BottomSheet'
 import { useProfile } from '@/features/household/api'
@@ -9,16 +9,18 @@ import { useFamily, useFamilyRealtime, type FamilyMember } from '@/features/fami
 import { addDays, repeatLabel, streak, toDay, weekDays, type Day } from './recurrence'
 import { choreIsDue, useChores, useCompletions, usePoints, useSaveChore, useToggleCompletion, type Chore, type Completion } from './api'
 import { ChoreSheet } from './ChoreSheet'
+import { useTypes, type ItemType } from '@/features/family/types'
+import { TypesSheet } from '@/features/family/TypesSheet'
 import { RewardsCard } from './RewardsCard'
 
 const DAY_NAMES = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
-const QUICK: { title: string; emoji: string; points: number }[] = [
-  { title: 'Hacer la cama', emoji: '🛏️', points: 5 },
-  { title: 'Poner la mesa', emoji: '🍽️', points: 10 },
-  { title: 'Recoger los juguetes', emoji: '🧸', points: 5 },
-  { title: 'Sacar la basura', emoji: '🗑️', points: 10 },
-  { title: 'Fregar los platos', emoji: '🧽', points: 15 },
-  { title: 'Deberes', emoji: '📚', points: 10 },
+const QUICK: { title: string; emoji: string; points: number; type: string }[] = [
+  { title: 'Hacer la cama', emoji: '🛏️', points: 5, type: 'Orden' },
+  { title: 'Poner la mesa', emoji: '🍽️', points: 10, type: 'Cocina' },
+  { title: 'Recoger los juguetes', emoji: '🧸', points: 5, type: 'Orden' },
+  { title: 'Sacar la basura', emoji: '🗑️', points: 10, type: 'Limpieza' },
+  { title: 'Fregar los platos', emoji: '🧽', points: 15, type: 'Cocina' },
+  { title: 'Deberes', emoji: '📚', points: 10, type: 'Estudios' },
 ]
 
 const longDate = (day: Day) =>
@@ -40,11 +42,16 @@ export function ChoresPage() {
   const [editing, setEditing] = useState<Chore | 'new' | null>(null)
   const [askWho, setAskWho] = useState<{ chore: Chore; day: Day } | null>(null)
   const [cheer, setCheer] = useState<{ key: number; text: string } | null>(null)
+  const types = useTypes('chore_types', hid)
+  const [typeFilter, setTypeFilter] = useState<string | null>(null)
+  const [showTypes, setShowTypes] = useState(false)
   const toggle = useToggleCompletion(hid, today)
   const quickAdd = useSaveChore(hid)
 
   const members = useMemo(() => family.data ?? [], [family.data])
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
+  const typeList = useMemo(() => types.data ?? [], [types.data])
+  const typesById = useMemo(() => new Map(typeList.map((t) => [t.id, t])), [typeList])
   const done = completions.data ?? []
   const week = weekDays(day)
 
@@ -52,7 +59,9 @@ export function ChoresPage() {
   if (chores.error || family.error)
     return <p className="mt-8 text-center text-red-700">No se pudieron cargar las tareas: {(chores.error ?? family.error)?.message}</p>
 
-  const visible = (chores.data ?? []).filter((c) => !person || !c.assignee_id || c.assignee_id === person)
+  const visible = (chores.data ?? []).filter(
+    (c) => (!person || !c.assignee_id || c.assignee_id === person) && (!typeFilter || c.type_id === typeFilter),
+  )
   const doneOn = (chore: Chore, d: Day) => done.filter((c) => c.chore_id === chore.id && c.done_on === d)
 
   function mark(chore: Chore, d: Day) {
@@ -143,6 +152,34 @@ export function ChoresPage() {
         </div>
       </div>
 
+      <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+        <button
+          type="button"
+          onClick={() => setTypeFilter(null)}
+          className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${!typeFilter ? 'bg-stone-900 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200'}`}
+        >
+          Todos los tipos
+        </button>
+        {typeList.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTypeFilter(typeFilter === t.id ? null : t.id)}
+            className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold transition"
+            style={typeFilter === t.id ? { backgroundColor: t.color, color: '#fff' } : { backgroundColor: `${t.color}1f`, boxShadow: `inset 0 0 0 1.5px ${t.color}` }}
+          >
+            {t.emoji} {t.name}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setShowTypes(true)}
+          className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-stone-600 ring-1 ring-stone-200"
+        >
+          <Settings2 className="size-4" /> Tipos
+        </button>
+      </div>
+
       {(chores.data ?? []).length === 0 ? (
         <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
           <p className="mb-3 font-semibold">Empieza con alguna de estas (diarias, para quien la haga):</p>
@@ -153,7 +190,19 @@ export function ChoresPage() {
                 type="button"
                 disabled={quickAdd.isPending}
                 onClick={() =>
-                  quickAdd.mutate({ draft: { ...q, assignee_id: null, repeat_kind: 'daily', weekdays: [], every_n_days: null, start_date: today } })
+                  quickAdd.mutate({
+                    draft: {
+                      title: q.title,
+                      emoji: q.emoji,
+                      points: q.points,
+                      type_id: typeList.find((t) => t.name === q.type)?.id ?? null,
+                      assignee_id: null,
+                      repeat_kind: 'daily',
+                      weekdays: [],
+                      every_n_days: null,
+                      start_date: today,
+                    },
+                  })
                 }
                 className="rounded-full bg-stone-100 px-3 py-2 text-sm font-medium transition hover:bg-brand-50 active:scale-95"
               >
@@ -169,16 +218,18 @@ export function ChoresPage() {
           chores={visible.filter((c) => choreIsDue(c, day, done))}
           doneOn={doneOn}
           byId={byId}
+          typesById={typesById}
           onMark={(c) => mark(c, day)}
           onEdit={setEditing}
         />
       ) : (
-        <WeekTable week={week} today={today} chores={visible} completions={done} doneOn={doneOn} byId={byId} onMark={mark} onEdit={setEditing} />
+        <WeekTable week={week} today={today} chores={visible} completions={done} doneOn={doneOn} byId={byId} typesById={typesById} onMark={mark} onEdit={setEditing} />
       )}
 
       {hid && <RewardsCard householdId={hid} members={members} points={points.data ?? []} />}
 
-      {editing && hid && <ChoreSheet householdId={hid} members={members} chore={editing === 'new' ? null : editing} defaultAssignee={person} onClose={() => setEditing(null)} />}
+      {editing && hid && <ChoreSheet householdId={hid} members={members} types={typeList} chore={editing === 'new' ? null : editing} defaultAssignee={person} defaultType={typeFilter} onClose={() => setEditing(null)} />}
+      {showTypes && hid && <TypesSheet table="chore_types" householdId={hid} title="Tipos de tarea" onClose={() => setShowTypes(false)} />}
 
       <BottomSheet open={!!askWho} onClose={() => setAskWho(null)} title="¿Quién la ha hecho?">
         <div className="grid grid-cols-2 gap-2 pb-2 sm:grid-cols-3">
@@ -301,6 +352,7 @@ function DayList({
   chores,
   doneOn,
   byId,
+  typesById,
   onMark,
   onEdit,
 }: {
@@ -309,6 +361,7 @@ function DayList({
   chores: Chore[]
   doneOn: (c: Chore, d: Day) => Completion[]
   byId: Map<string, FamilyMember>
+  typesById: Map<string, ItemType>
   onMark: (c: Chore) => void
   onEdit: (c: Chore) => void
 }) {
@@ -329,14 +382,24 @@ function DayList({
           const who = doneOn(c, day).map((x) => byId.get(x.member_id)).filter(Boolean) as FamilyMember[]
           const assignee = c.assignee_id ? byId.get(c.assignee_id) : null
           const isDone = who.length > 0
+          const type = c.type_id ? typesById.get(c.type_id) : undefined
           return (
-            <li key={c.id} className={`flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200 transition ${isDone ? 'opacity-70' : ''}`}>
+            <li
+              key={c.id}
+              className={`flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200 transition ${isDone ? 'opacity-70' : ''}`}
+              style={type ? { borderLeft: `5px solid ${type.color}` } : undefined}
+            >
               <button type="button" onClick={() => onEdit(c)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <span className="text-3xl" aria-hidden>
                   {c.emoji}
                 </span>
                 <span className="min-w-0">
                   <span className={`block truncate font-semibold ${isDone ? 'line-through decoration-2' : ''}`}>{c.title}</span>
+                  {type && (
+                    <span className="mb-0.5 inline-block rounded-full px-2 text-[11px] font-semibold" style={{ backgroundColor: `${type.color}22`, color: type.color }}>
+                      {type.emoji} {type.name}
+                    </span>
+                  )}
                   <span className="flex items-center gap-1.5 text-xs text-stone-500">
                     <Star className="size-3.5 fill-amber-400 text-amber-400" /> {c.points} · {repeatLabel(c)}
                     {(isDone ? who[0] : assignee) && (
@@ -365,10 +428,12 @@ function WeekTable({
   completions,
   doneOn,
   byId,
+  typesById,
   onMark,
   onEdit,
 }: {
   week: Day[]
+  typesById: Map<string, ItemType>
   today: Day
   chores: Chore[]
   completions: Completion[]
@@ -395,9 +460,13 @@ function WeekTable({
         <tbody>
           {rows.map((c) => {
             const assignee = c.assignee_id ? byId.get(c.assignee_id) : null
+            const type = c.type_id ? typesById.get(c.type_id) : undefined
             return (
               <tr key={c.id} className="border-t border-stone-100">
-                <td className="sticky left-0 z-10 w-28 max-w-28 bg-white p-2 md:w-auto md:max-w-56">
+                <td
+                  className="sticky left-0 z-10 w-28 max-w-28 bg-white p-2 md:w-auto md:max-w-56"
+                  style={type ? { boxShadow: `inset 4px 0 0 ${type.color}` } : undefined}
+                >
                   <button type="button" onClick={() => onEdit(c)} className="flex items-center gap-2 text-left">
                     <span className="hidden text-xl sm:inline">{c.emoji}</span>
                     <span className="min-w-0">

@@ -11,6 +11,7 @@ import { toDay } from '@/features/chores/recurrence'
 import { byTime, useEvents, useEventsRealtime } from '@/features/calendar/api'
 import { occursOn } from '@/features/calendar/recurrence'
 import { DayAgenda } from '@/features/calendar/CalendarPage'
+import { useTypes } from '@/features/family/types'
 import { SLOTS, useMealPlan, useMealPlanRealtime } from '@/features/mealplan/api'
 
 function greeting(h: number) {
@@ -33,6 +34,7 @@ export function TodayPage() {
   const lists = useQuery({ queryKey: ['lists'], queryFn: fetchLists })
   const events = useEvents(hid, today, today)
   const meals = useMealPlan(hid, today, today)
+  const eventTypes = useTypes('event_types', hid)
   useFamilyRealtime(hid)
   useEventsRealtime(hid)
   useMealPlanRealtime(hid)
@@ -71,7 +73,7 @@ export function TodayPage() {
           {todayEvents.length === 0 ? (
             <p className="text-sm text-stone-500">Nada en el calendario para hoy.</p>
           ) : (
-            <DayAgenda title="" events={todayEvents} byId={byId} small />
+            <DayAgenda title="" events={todayEvents} byId={byId} typesById={new Map((eventTypes.data ?? []).map((x) => [x.id, x]))} small />
           )}
         </div>
 

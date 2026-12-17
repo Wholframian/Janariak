@@ -138,8 +138,8 @@ export function LoginPage() {
         <div className="flex size-16 items-center justify-center rounded-2xl bg-brand-700 text-white shadow-sm">
           <ShoppingBasket className="size-9" />
         </div>
-        <h1 className="text-3xl font-bold tracking-tight">Janariak</h1>
-        <p className="text-stone-600">Tu lista de la compra, tus recetas y tu cocina, conectadas.</p>
+        <h1 className="text-3xl font-bold tracking-tight">Familia</h1>
+        <p className="text-stone-600">Tareas, calendario, comidas y compra de toda la familia, en un solo sitio.</p>
       </div>
 
       <form onSubmit={submit} className="flex flex-col gap-3">

@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import type { Day } from '@/features/chores/recurrence'
 import type { EventRepeat, EventTiming } from './recurrence'
 import type { FamilyMember } from '@/features/family/api'
+import type { ItemType } from '@/features/family/types'
 
 export interface FamilyEvent extends EventTiming {
   id: string
@@ -15,11 +16,13 @@ export interface FamilyEvent extends EventTiming {
   end_time: string | null
   member_ids: string[]
   remind_minutes: number | null
+  type_id: string | null
+  weekdays: number[]
 }
 
 export type EventDraft = Omit<FamilyEvent, 'id'>
 
-const COLS = 'id, title, notes, location, emoji, start_date, start_time, end_date, end_time, repeat_kind, repeat_until, member_ids, remind_minutes'
+const COLS = 'id, title, notes, location, emoji, start_date, start_time, end_date, end_time, repeat_kind, repeat_until, member_ids, remind_minutes, type_id, weekdays'
 
 /** Todos los eventos que pueden caer en [from, to]: los que empiezan dentro y los que se repiten. */
 export const useEvents = (hid: string | undefined, from: Day, to: Day) =>
@@ -66,6 +69,7 @@ export function useSaveEvent(hid: string | undefined) {
         end_date: draft.end_date && draft.end_date > draft.start_date ? draft.end_date : null,
         end_time: draft.start_time ? draft.end_time : null,
         repeat_until: draft.repeat_kind === 'none' ? null : draft.repeat_until,
+        weekdays: draft.repeat_kind === 'weekly' ? draft.weekdays : [],
         tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid',
       }
       const { error } = id ? await supabase.from('events').update(row).eq('id', id) : await supabase.from('events').insert({ ...row, household_id: hid })
@@ -98,8 +102,8 @@ export type { EventRepeat }
 
 const BRAND = '#2e7d32'
 
-/** Color de un evento: el de su persona si es de una sola; si no, el de la app. */
-export const eventColor = (e: Pick<FamilyEvent, 'member_ids'>, byId: Map<string, FamilyMember>) =>
-  (e.member_ids.length === 1 && byId.get(e.member_ids[0])?.color) || BRAND
+/** Color de un evento: el de su tipo; si no tiene, el de su persona (si es de una sola); si no, el de la app. */
+export const eventColor = (e: Pick<FamilyEvent, 'member_ids' | 'type_id'>, byId: Map<string, FamilyMember>, typesById?: Map<string, ItemType>) =>
+  (e.type_id && typesById?.get(e.type_id)?.color) || (e.member_ids.length === 1 && byId.get(e.member_ids[0])?.color) || BRAND
 
 export const byTime = (a: FamilyEvent, b: FamilyEvent) => (a.start_time ?? '').localeCompare(b.start_time ?? '')

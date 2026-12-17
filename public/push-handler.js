@@ -4,9 +4,9 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    data = { title: 'Janariak', body: event.data ? event.data.text() : '' }
+    data = { title: 'Familia', body: event.data ? event.data.text() : '' }
   }
-  const title = data.title || 'Janariak'
+  const title = data.title || 'Familia'
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',

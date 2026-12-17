@@ -532,6 +532,35 @@ begin
          = '["00000000-0000-0000-0000-00000000000a"]'::jsonb, 'el recordatorio va a Ana';
 end $$;
 
+
+-- 15. Tipos de tarea y de evento, jornada L-V y avisos -------------------
+reset role;
+do $$
+declare v_hid uuid := current_setting('test.ana_hid')::uuid; v_e public.events; v_q int; v_chore uuid; v_kid uuid := current_setting('test.kid')::uuid;
+begin
+  assert (select count(*) from public.chore_types where household_id = v_hid) = 6, 'tipos de tarea por defecto';
+  assert (select count(*) from public.event_types where household_id = v_hid) = 7, 'tipos de evento por defecto';
+
+  insert into public.events (household_id, title, start_date, start_time, repeat_kind, weekdays)
+  values (v_hid, 'Trabajo', date '2027-01-04', '09:00', 'weekly', '{1,2,3,4,5}') returning * into v_e;
+  assert (select count(*) from public.event_dates(v_e, date '2027-01-04', date '2027-01-17')) = 10, 'jornada: 10 días laborables en 2 semanas';
+
+  -- Avisos: Bruno vuelve al hogar; si Ana marca una tarea o pone una comida, a él le llega
+  insert into public.household_members (household_id, user_id) values (v_hid, '00000000-0000-0000-0000-00000000000b');
+  perform pg_temp.login('00000000-0000-0000-0000-00000000000a');
+  v_q := (select count(*) from net.http_request_queue);
+  insert into public.chores (household_id, title) values (v_hid, 'Regar') returning id into v_chore;
+  insert into public.chore_completions (chore_id, member_id) values (v_chore, v_kid);
+  insert into public.meal_plan (household_id, day, title) values (v_hid, (now() at time zone 'Europe/Madrid')::date + 1, 'Paella');
+  reset role;
+  assert (select count(*) from net.http_request_queue where id > 0) - v_q = 2,
+         format('tarea hecha + comida = 2 avisos, no %s', (select count(*) from net.http_request_queue) - v_q);
+  -- Resumen de tareas pendientes: una vez al día
+  delete from private.chore_digest_sent;
+  assert private.send_chore_digest(true) >= 1, 'resumen de tareas';
+  assert private.send_chore_digest(true) = 0, 'el resumen sale una sola vez al día';
+end $$;
+
 reset role;
 \echo 'OK: todas las pruebas de base de datos han pasado'
 rollback;

@@ -3,6 +3,8 @@ import { Star } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { Avatar } from '@/features/family/Avatar'
 import type { FamilyMember } from '@/features/family/api'
+import type { ItemType } from '@/features/family/types'
+import { TypePicker } from '@/features/family/TypesSheet'
 import { toDay } from './recurrence'
 import { useArchiveChore, useSaveChore, type Chore, type ChoreDraft } from './api'
 
@@ -19,12 +21,16 @@ const REPEATS: { value: ChoreDraft['repeat_kind']; label: string }[] = [
 export function ChoreSheet({
   householdId,
   members,
+  types,
   chore,
   defaultAssignee,
+  defaultType,
   onClose,
 }: {
   householdId: string
   members: FamilyMember[]
+  types: ItemType[]
+  defaultType: string | null
   chore: Chore | null
   defaultAssignee: string | null
   onClose: () => void
@@ -36,12 +42,13 @@ export function ChoreSheet({
           emoji: chore.emoji,
           points: chore.points,
           assignee_id: chore.assignee_id,
+          type_id: chore.type_id,
           repeat_kind: chore.repeat_kind,
           weekdays: chore.weekdays,
           every_n_days: chore.every_n_days,
           start_date: chore.start_date,
         }
-      : { title: '', emoji: EMOJIS[0], points: 10, assignee_id: defaultAssignee, repeat_kind: 'daily', weekdays: [1, 2, 3, 4, 5], every_n_days: 3, start_date: toDay(new Date()) },
+      : { title: '', emoji: EMOJIS[0], points: 10, assignee_id: defaultAssignee, type_id: defaultType, repeat_kind: 'daily', weekdays: [1, 2, 3, 4, 5], every_n_days: 3, start_date: toDay(new Date()) },
   )
   const save = useSaveChore(householdId)
   const archive = useArchiveChore(householdId)
@@ -81,6 +88,13 @@ export function ChoreSheet({
             </button>
           ))}
         </div>
+
+        {types.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-stone-600">Tipo</p>
+            <TypePicker types={types} value={d.type_id} onChange={(type_id) => setD({ ...d, type_id })} />
+          </div>
+        )}
 
         <div>
           <p className="mb-1.5 text-sm font-medium text-stone-600">¿A quién le toca?</p>

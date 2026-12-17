@@ -9,6 +9,7 @@ export interface Chore extends Repeat {
   emoji: string
   points: number
   assignee_id: string | null
+  type_id: string | null
 }
 
 export interface Completion {
@@ -50,7 +51,7 @@ export const useChores = (householdId: string | undefined) =>
     queryFn: async (): Promise<Chore[]> => {
       const { data, error } = await supabase
         .from('chores')
-        .select('id, household_id, title, emoji, points, assignee_id, repeat_kind, weekdays, every_n_days, start_date')
+        .select('id, household_id, title, emoji, points, assignee_id, type_id, repeat_kind, weekdays, every_n_days, start_date')
         .eq('household_id', householdId!)
         .eq('archived', false)
         .order('created_at')
@@ -144,7 +145,7 @@ export function useToggleCompletion(householdId: string | undefined, today: Day)
   })
 }
 
-export type ChoreDraft = Pick<Chore, 'title' | 'emoji' | 'points' | 'assignee_id' | 'repeat_kind' | 'weekdays' | 'every_n_days' | 'start_date'>
+export type ChoreDraft = Pick<Chore, 'title' | 'emoji' | 'points' | 'assignee_id' | 'type_id' | 'repeat_kind' | 'weekdays' | 'every_n_days' | 'start_date'>
 
 export function useSaveChore(householdId: string | undefined) {
   const qc = useQueryClient()
