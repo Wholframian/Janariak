@@ -100,7 +100,7 @@ export const REMINDERS: { value: number | null; label: string }[] = [
 
 export type { EventRepeat }
 
-const BRAND = '#2e7d32'
+const BRAND = '#c2412a'
 
 /** Color de un evento: el de su tipo; si no tiene, el de su persona (si es de una sola); si no, el de la app. */
 export const eventColor = (e: Pick<FamilyEvent, 'member_ids' | 'type_id'>, byId: Map<string, FamilyMember>, typesById?: Map<string, ItemType>) =>

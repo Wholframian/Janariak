@@ -19,7 +19,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="Familia · widgets"
-        android:textColor="#1B5E20"
+        android:textColor="#9A3322"
         android:textSize="26sp"
         android:textStyle="bold" />
 
@@ -38,7 +38,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:backgroundTint="#2E7D32"
+        android:backgroundTint="#C2412A"
         android:textColor="#FFFFFF" />
 
     <Button

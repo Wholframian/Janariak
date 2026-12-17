@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { KeyRound, LockKeyhole, ShoppingBasket, UserPlus } from 'lucide-react'
+import { KeyRound, LockKeyhole, UserPlus } from 'lucide-react'
 import { initialAuthError, supabase } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
 
@@ -135,9 +135,7 @@ export function LoginPage() {
   return (
     <main className="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-8 px-6 py-12">
       <div className="flex flex-col items-center gap-3 text-center">
-        <div className="flex size-16 items-center justify-center rounded-2xl bg-brand-700 text-white shadow-sm">
-          <ShoppingBasket className="size-9" />
-        </div>
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-16 drop-shadow-sm" />
         <h1 className="text-3xl font-bold tracking-tight">Familia</h1>
         <p className="text-stone-600">Tareas, calendario, comidas y compra de toda la familia, en un solo sitio.</p>
       </div>
