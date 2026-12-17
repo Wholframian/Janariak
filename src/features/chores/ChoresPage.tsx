@@ -339,7 +339,7 @@ function DoneButton({ done, color, onClick, size = 'lg' }: { done: boolean; colo
       aria-label={done ? 'Desmarcar' : '¡Hecho!'}
       aria-pressed={done}
       className={`flex ${s} shrink-0 items-center justify-center rounded-full transition active:scale-90 ${done ? 'text-white' : 'bg-white text-transparent ring-2 ring-stone-300 hover:text-stone-300'}`}
-      style={done ? { backgroundColor: color ?? '#2e7d32' } : undefined}
+      style={done ? { backgroundColor: color ?? '#c2412a' } : undefined}
     >
       <Check className={size === 'lg' ? 'size-6' : 'size-4'} strokeWidth={3} />
     </button>

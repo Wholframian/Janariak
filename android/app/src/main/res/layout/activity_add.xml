@@ -40,7 +40,7 @@
             android:id="@+id/save"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:backgroundTint="#2E7D32"
+            android:backgroundTint="#C2412A"
             android:text="Añadir"
             android:textColor="#FFFFFF" />
     </LinearLayout>
