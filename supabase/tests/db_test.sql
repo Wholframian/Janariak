@@ -562,6 +562,42 @@ begin
   assert private.send_chore_digest(true) = 0, 'el resumen sale una sola vez al día';
 end $$;
 
+
+-- 16. Widgets: token por dispositivo --------------------------------------
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$ begin perform set_config('test.wtok', public.create_widget_token('Pixel de prueba'), true); end $$;
+reset role;
+set role anon;
+do $$
+declare v_tok text := current_setting('test.wtok'); v jsonb; v_item uuid; v_chore uuid;
+begin
+  perform public.widget_add_item(v_tok, 'Yogures');
+  v := public.widget_data(v_tok);
+  assert v->'list'->'items' @> '[{"name":"Yogures"}]', 'el widget añade a la lista';
+  assert jsonb_array_length(v->'chores') > 0, 'el widget ve las tareas de hoy';
+  v_chore := (v->'chores'->0->>'id')::uuid;
+  assert public.widget_toggle_chore(v_tok, v_chore) = not (v->'chores'->0->>'done')::boolean, 'el widget marca y desmarca';
+  v_item := (select (x->>'id')::uuid from jsonb_array_elements(v->'list'->'items') x where x->>'name' = 'Yogures');
+  perform public.widget_check_item(v_tok, v_item);
+  assert not (public.widget_data(v_tok)->'list'->'items' @> '[{"name":"Yogures"}]'), 'comprado desde el widget';
+  begin
+    perform public.widget_data('token-falso');
+    assert false, 'un token falso no sirve';
+  exception when sqlstate '28000' then null;
+  end;
+end $$;
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$ begin assert public.revoke_widget_tokens() = 1, 'desvincular'; end $$;
+reset role;
+set role anon;
+do $$ begin
+  perform public.widget_data(current_setting('test.wtok'));
+  assert false, 'tras desvincular el token ya no vale';
+exception when sqlstate '28000' then null;
+end $$;
+reset role;
+
 reset role;
 \echo 'OK: todas las pruebas de base de datos han pasado'
 rollback;

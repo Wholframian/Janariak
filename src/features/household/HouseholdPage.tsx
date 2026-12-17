@@ -5,6 +5,7 @@ import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { appUrl } from '@/lib/supabase'
 import { PushCard } from '@/features/notifications/PushCard'
 import { FamilyCard } from '@/features/family/FamilyCard'
+import { WidgetsCard } from './WidgetsCard'
 import { createInvite, fetchHousehold, useProfile } from './api'
 
 export function HouseholdPage() {
@@ -53,6 +54,8 @@ export function HouseholdPage() {
       {householdId && <FamilyCard householdId={householdId} />}
 
       <PushCard />
+
+      <WidgetsCard />
 
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
         <p className="text-sm text-stone-600">
