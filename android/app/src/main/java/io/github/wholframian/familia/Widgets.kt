@@ -113,11 +113,13 @@ abstract class FamiliaWidget(private val kind: String) : AppWidgetProvider() {
                 @Suppress("DEPRECATION")
                 mgr.notifyAppWidgetViewDataChanged(ids, R.id.list)
             }
+            CalendarioWidget.updateAll(ctx)
         }
 
         /** Descarga y repinta (desde la app, tras vincular). */
         fun refreshAll(ctx: Context) = thread {
             Api.refresh(ctx)
+            Api.refreshCalendar(ctx)
             updateAll(ctx)
         }
 

@@ -56,6 +56,33 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_agenda_info" />
         </receiver>
 
+        <receiver android:name=".CalendarioWidget" android:exported="false" android:label="@string/widget_calendario">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_calendario_info" />
+        </receiver>
+
+        <activity
+            android:name=".DayActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Familia.Dialog" />
+
+        <activity
+            android:name=".AddEventActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Familia.Dialog"
+            android:windowSoftInputMode="stateVisible" />
+
+        <service
+            android:name=".CalendarService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <service
             android:name=".RowsService"
             android:exported="false"

@@ -4,4 +4,5 @@
     <string name="widget_tareas">Tareas de hoy</string>
     <string name="widget_compra">Compra</string>
     <string name="widget_agenda">Agenda</string>
+    <string name="widget_calendario">Calendario</string>
 </resources>

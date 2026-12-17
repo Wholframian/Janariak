@@ -54,9 +54,9 @@ class MainActivity : Activity() {
     private fun render() {
         val linked = Store.token(this) != null
         findViewById<TextView>(R.id.status).text = if (linked) {
-            "✅ Widgets vinculados con tu cuenta.\n\nMantén pulsado un hueco de la pantalla de inicio → Widgets → Familia, y elige Tareas de hoy, Compra o Agenda."
+            "✅ Widgets vinculados con tu cuenta.\n\nMantén pulsado un hueco de la pantalla de inicio → Widgets → Familia, y elige Calendario, Tareas de hoy, Compra o Agenda."
         } else {
-            "Para ver tus tareas, la compra y la agenda en la pantalla de inicio, vincula los widgets con tu cuenta de Familia."
+            "Para ver el calendario, tus tareas, la compra y la agenda en la pantalla de inicio, vincula los widgets con tu cuenta de Familia."
         }
         findViewById<Button>(R.id.link).text = if (linked) "Volver a vincular" else "Vincular con mi cuenta"
         findViewById<Button>(R.id.unlink).visibility = if (linked) Button.VISIBLE else Button.GONE
