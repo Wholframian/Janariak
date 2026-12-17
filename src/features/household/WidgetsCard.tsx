@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
-import { Download, LayoutGrid, Link2 } from 'lucide-react'
+import { Check, Copy, Download, LayoutGrid, Link2, Smartphone } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { iphoneWidgetScript } from './iphoneWidget'
 
+const SCRIPTABLE_URL = 'https://apps.apple.com/app/scriptable/id1405459188'
 const APK_URL = 'https://github.com/Wholframian/Janariak/releases/download/widgets-android/familia-widgets.apk'
 const isAndroid = () => /android/i.test(navigator.userAgent)
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 
-/** Widgets de la pantalla de inicio (Android): descargar la app de widgets y vincularla. */
+/** Widgets de la pantalla de inicio: app de widgets en Android y Scriptable en iPhone. */
 export function WidgetsCard() {
   const [params] = useSearchParams()
   const ref = useRef<HTMLDivElement>(null)
@@ -47,14 +49,12 @@ export function WidgetsCard() {
         <div>
           <h2 className="font-semibold">Widgets en la pantalla de inicio</h2>
           <p className="text-sm text-stone-600">
-            Calendario del mes, compra y agenda en la pantalla de inicio de Android. Desde los widgets puedes ver y añadir eventos, tachar lo comprado y añadir a la lista.
+            Calendario del mes, compra y agenda en la pantalla de inicio. En Android, desde los widgets también puedes añadir eventos, tachar lo comprado y añadir a la lista.
           </p>
         </div>
       </div>
       {isIOS() ? (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          En iPhone, por ahora, los widgets no son posibles con una app web. Puedes usar Familia desde la pantalla de inicio como siempre.
-        </p>
+        <IphoneWidgets />
       ) : (
         <>
           <ol className="flex flex-col gap-2 text-sm">
@@ -83,12 +83,85 @@ export function WidgetsCard() {
           </button>
           {!isAndroid() && <p className="text-xs text-stone-500">Hazlo desde el móvil Android donde tengas instalada la app de widgets.</p>}
           {link.error && <p className="text-sm text-red-700">No se pudo vincular: {link.error.message}</p>}
+          <details className="rounded-xl bg-stone-50 p-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-stone-700">¿Y en iPhone?</summary>
+            <div className="mt-2">
+              <IphoneWidgets />
+            </div>
+          </details>
         </>
       )}
       <button type="button" onClick={() => revoke.mutate()} className="self-start text-xs font-semibold text-stone-500 underline">
         Quitar los widgets de todos mis móviles
       </button>
       {revoked !== null && <p className="text-xs text-stone-500">Hecho: {revoked} {revoked === 1 ? 'móvil desvinculado' : 'móviles desvinculados'}.</p>}
+    </div>
+  )
+}
+
+const step = 'flex size-6 shrink-0 items-center justify-center rounded-full bg-stone-100 font-bold'
+
+/** iPhone: el widget lo dibuja la app gratuita Scriptable con un código que lleva el token de este iPhone. */
+function IphoneWidgets() {
+  const [code, setCode] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const make = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc('create_widget_token', { p_device: 'iPhone' })
+      if (error) throw error
+      return iphoneWidgetScript(data as string, import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, `${location.origin}${import.meta.env.BASE_URL}`)
+    },
+    onSuccess: setCode,
+  })
+  const copy = async () => {
+    if (!code) return
+    await navigator.clipboard.writeText(code)
+    setCopied(true)
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ol className="flex flex-col gap-2 text-sm">
+        <li className="flex items-center gap-2">
+          <span className={step}>1</span>
+          <a href={SCRIPTABLE_URL} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 font-semibold text-brand-700 underline">
+            <Smartphone className="size-4" /> Instala Scriptable (gratis, App Store)
+          </a>
+        </li>
+        <li className="flex items-center gap-2">
+          <span className={step}>2</span>
+          <span>Copia el código de tu widget con el botón de abajo.</span>
+        </li>
+        <li className="flex items-center gap-2">
+          <span className={step}>3</span>
+          <span>En Scriptable pulsa «+», pega el código y llámalo «Familia».</span>
+        </li>
+        <li className="flex items-start gap-2">
+          <span className={step}>4</span>
+          <span>
+            Mantén pulsada la pantalla de inicio → «+» → Scriptable → elige el tamaño. Luego mantén pulsado el widget → Editar widget: en Script elige «Familia» y en Parameter escribe{' '}
+            <b>agenda</b>, <b>calendario</b> o <b>compra</b>.
+          </span>
+        </li>
+      </ol>
+      {code ? (
+        <button type="button" onClick={copy} className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3 font-semibold text-white">
+          {copied ? <Check className="size-5" /> : <Copy className="size-5" />} {copied ? 'Copiado: pégalo en Scriptable' : 'Copiar código del widget'}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => make.mutate()}
+          disabled={make.isPending}
+          className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 py-3 font-semibold text-white disabled:opacity-60"
+        >
+          <Link2 className="size-5" /> Preparar el código para este iPhone
+        </button>
+      )}
+      {make.error && <p className="text-sm text-red-700">No se pudo preparar: {make.error.message}</p>}
+      <p className="text-xs text-stone-500">
+        En iPhone el widget muestra la información y al tocarlo abre Familia; para añadir o tachar se hace desde la app. Se actualiza solo cada pocos minutos. El código es personal: no lo compartas.
+      </p>
     </div>
   )
 }

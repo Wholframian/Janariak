@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitWeek, layoutWeek, monthGrid, occursOn, startsOn, type EventTiming } from './recurrence'
+import { fitWeek, isoWeek, layoutWeek, monthGrid, occursOn, startsOn, type EventTiming } from './recurrence'
 
 const e = (p: Partial<EventTiming>): EventTiming => ({ start_date: '2027-01-05', end_date: null, repeat_kind: 'none', repeat_until: null, ...p })
 
@@ -71,5 +71,15 @@ describe('vista de mes', () => {
     expect(shown.map((s) => s.item.title)).toEqual(['a', 'b'])
     expect(hidden[2]).toBe(2)
     expect(hidden[0]).toBe(0)
+  })
+})
+
+describe('semana del año', () => {
+  it('sigue la norma ISO', () => {
+    expect(isoWeek('2026-12-17')).toBe(51)
+    expect(isoWeek('2027-01-01')).toBe(53) // viernes: aún es la última semana de 2026
+    expect(isoWeek('2027-01-04')).toBe(1)
+    expect(isoWeek('2026-01-01')).toBe(1)
+    expect(isoWeek('2024-12-30')).toBe(1)
   })
 })

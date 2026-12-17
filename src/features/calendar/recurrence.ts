@@ -112,3 +112,9 @@ export function fitWeek<T>(segs: WeekSegment<T>[], days: number, capacity: numbe
   const hidden = perDay.map((n, i) => n - shown.filter((s) => s.from <= i && i <= s.to).length)
   return { shown, hidden, room }
 }
+
+/** Número de semana del año (ISO 8601: empieza en lunes; la semana 1 es la del primer jueves). */
+export function isoWeek(day: Day): number {
+  const thursday = addDays(day, 4 - isoWeekday(day))
+  return Math.floor(diffDays(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1
+}

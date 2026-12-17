@@ -1,14 +1,16 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Bell, ChevronLeft, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
+import { Bell, ChevronLeft, Clock, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { Avatar } from '@/features/family/Avatar'
 import { useFamily, type FamilyMember } from '@/features/family/api'
-import { isoWeekday, toDay, type Day } from '@/features/chores/recurrence'
+import { addDays, isoWeekday, toDay, type Day } from '@/features/chores/recurrence'
+import { TimeWheel } from '@/components/WheelPicker'
+import { addMinutes, minutesBetween } from '@/lib/time'
 import { useTypes, type ItemType } from '@/features/family/types'
 import { TypePicker, TypesSheet } from '@/features/family/TypesSheet'
-import { fitWeek, layoutWeek, monthGrid, occursOn, REPEAT_LABEL, type EventRepeat } from './recurrence'
+import { fitWeek, isoWeek, layoutWeek, monthGrid, occursOn, REPEAT_LABEL, type EventRepeat } from './recurrence'
 import { byTime, eventColor, REMINDERS, useDeleteEvent, useEvents, useEventsRealtime, useSaveEvent, type EventDraft, type FamilyEvent } from './api'
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -44,6 +46,11 @@ export function CalendarPage() {
   const [showTypes, setShowTypes] = useState(false)
   const [gridH, setGridH] = useState(0)
   const [slide, setSlide] = useState('')
+  const [showWeeks, setShowWeeks] = useState(() => localStorage.getItem('calendario-semanas') === '1')
+  const toggleWeeks = () => {
+    localStorage.setItem('calendario-semanas', showWeeks ? '0' : '1')
+    setShowWeeks(!showWeeks)
+  }
   const touch = useRef<{ x: number; y: number } | null>(null)
   const observer = useRef<ResizeObserver | null>(null)
   const measure = useCallback((el: HTMLDivElement | null) => {
@@ -61,9 +68,7 @@ export function CalendarPage() {
   if (profile.isPending || events.isPending) return <FullScreenSpinner />
   if (events.error) return <p className="mt-8 text-center text-red-700">No se pudo cargar el calendario: {events.error.message}</p>
 
-  const visible = (events.data ?? []).filter(
-    (e) => (!person || e.member_ids.length === 0 || e.member_ids.includes(person)) && (!typeFilter || e.type_id === typeFilter),
-  )
+  const visible = (events.data ?? []).filter((e) => (!person || e.member_ids.length === 0 || e.member_ids.includes(person)) && (!typeFilter || e.type_id === typeFilter))
   const on = (d: Day) => visible.filter((e) => occursOn(e, d)).sort(byTime)
   const capacity = Math.max(1, Math.floor((gridH / weeks.length - HEAD - 2) / LANE))
 
@@ -81,7 +86,10 @@ export function CalendarPage() {
   return (
     <section className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[30rem] flex-col gap-2 md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
       <div className="flex items-center gap-1">
-        <h1 key={title} className="mr-auto animate-fade-in text-xl font-bold md:text-2xl">{title}</h1>
+        <h1 key={title} className="mr-auto animate-fade-in whitespace-nowrap text-xl font-bold md:text-2xl">
+          {title}
+          {showWeeks && month.slice(0, 7) === today.slice(0, 7) && <span className="ml-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 align-middle text-xs font-semibold text-stone-500" title="Semana del año">S{isoWeek(today)}</span>}
+        </h1>
         <button
           type="button"
           onClick={goToday}
@@ -129,11 +137,26 @@ export function CalendarPage() {
             onClick={() => setTypeFilter(typeFilter === t.id ? null : t.id)}
             aria-pressed={typeFilter === t.id}
             className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition"
-            style={typeFilter === t.id ? { backgroundColor: t.color, color: inkOn(t.color) } : { backgroundColor: `${t.color}1f`, boxShadow: `inset 0 0 0 1.5px ${t.color}` }}
+            style={
+              typeFilter === t.id
+                ? { backgroundColor: t.color, color: inkOn(t.color) }
+                : {
+                    backgroundColor: `${t.color}1f`,
+                    boxShadow: `inset 0 0 0 1.5px ${t.color}`,
+                  }
+            }
           >
             {t.emoji} {t.name}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={toggleWeeks}
+          aria-pressed={showWeeks}
+          className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${showWeeks ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-600 ring-stone-200'}`}
+        >
+          Nº semana
+        </button>
         <button
           type="button"
           onClick={() => setShowTypes(true)}
@@ -146,7 +169,12 @@ export function CalendarPage() {
       {/* Mes completo: en cada día, lo que hay (los de varios días, como una barra) */}
       <div
         className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden border-y border-stone-200 bg-white md:mx-0 md:rounded-2xl md:border md:shadow-sm"
-        onTouchStart={(ev) => (touch.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY })}
+        onTouchStart={(ev) =>
+          (touch.current = {
+            x: ev.touches[0].clientX,
+            y: ev.touches[0].clientY,
+          })
+        }
         onTouchEnd={(ev) => {
           const t = touch.current
           touch.current = null
@@ -156,77 +184,107 @@ export function CalendarPage() {
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1)
         }}
       >
-        <div className="grid shrink-0 grid-cols-7 border-b border-stone-200 text-center text-[11px] font-semibold text-stone-400">
-          {WEEK.map((w) => (
-            <span key={w} className="py-1">
-              {w}
-            </span>
-          ))}
+        <div className="flex shrink-0 border-b border-stone-200 text-center text-[11px] font-semibold text-stone-400">
+          {showWeeks && <span className="w-6 shrink-0 py-1 text-[10px] font-medium text-stone-300 md:w-8">S</span>}
+          <div className="grid flex-1 grid-cols-7">
+            {WEEK.map((w) => (
+              <span key={w} className="py-1">
+                {w}
+              </span>
+            ))}
+          </div>
         </div>
-        <div ref={measure} key={month.slice(0, 7)} className={`grid min-h-0 flex-1 ${slide}`} style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+        <div
+          ref={measure}
+          key={month.slice(0, 7)}
+          className={`grid min-h-0 flex-1 ${slide}`}
+          style={{
+            gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))`,
+          }}
+        >
           {weeks.map((week) => {
             const { shown, hidden, room } = fitWeek(layoutWeek(visible, week), 7, capacity)
             return (
-              <div key={week[0]} className="relative border-b border-stone-100 last:border-b-0">
-                <div className="absolute inset-0 grid grid-cols-7">
-                  {week.map((d, i) => {
-                    const inMonth = d.slice(0, 7) === month.slice(0, 7)
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setDay(d)}
-                        aria-label={capital(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}
-                        className={`flex flex-col items-center pt-0.5 transition hover:bg-stone-50 active:bg-stone-100 ${i ? 'border-l border-stone-100' : ''} ${inMonth ? '' : 'bg-stone-50/70'}`}
-                      >
-                        <span
-                          className={`flex size-[1.15rem] items-center justify-center rounded-full text-[11px] font-semibold leading-none ${
-                            d === today ? 'bg-brand-700 text-white' : inMonth ? 'text-stone-700' : 'text-stone-300'
-                          }`}
+              <div key={week[0]} className="flex border-b border-stone-100 last:border-b-0">
+                {showWeeks && (
+                  <span
+                    className="w-6 shrink-0 border-r border-stone-100 bg-stone-50 pt-1 text-center text-[10px] font-semibold tabular-nums text-stone-400 md:w-8"
+                    title={`Semana ${isoWeek(week[0])}`}
+                  >
+                    {isoWeek(week[0])}
+                  </span>
+                )}
+                <div className="relative flex-1">
+                  <div className="absolute inset-0 grid grid-cols-7">
+                    {week.map((d, i) => {
+                      const inMonth = d.slice(0, 7) === month.slice(0, 7)
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDay(d)}
+                          aria-label={capital(
+                            fmt(d, {
+                              weekday: 'long',
+                              day: 'numeric',
+                              month: 'long',
+                            }),
+                          )}
+                          className={`flex flex-col items-center pt-0.5 transition hover:bg-stone-50 active:bg-stone-100 ${i ? 'border-l border-stone-100' : ''} ${inMonth ? '' : 'bg-stone-50/70'}`}
                         >
-                          {Number(d.slice(8))}
-                        </span>
-                      </button>
+                          <span
+                            className={`flex size-[1.15rem] items-center justify-center rounded-full text-[11px] font-semibold leading-none ${
+                              d === today ? 'bg-brand-700 text-white' : inMonth ? 'text-stone-700' : 'text-stone-300'
+                            }`}
+                          >
+                            {Number(d.slice(8))}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {shown.map((s) => {
+                    const it = s.item
+                    const color = eventColor(it, byId, typesById)
+                    const span = s.to > s.from
+                    const outside = week.slice(s.from, s.to + 1).every((d) => d.slice(0, 7) !== month.slice(0, 7))
+                    return (
+                      <span
+                        key={`${it.id}-${s.from}`}
+                        className={`pointer-events-none absolute truncate px-1 text-[10px] font-semibold leading-[15px] md:text-[11px] ${outside ? 'opacity-50' : ''}`}
+                        style={{
+                          top: HEAD + s.lane * LANE,
+                          height: LANE - 2,
+                          left: `calc(${(s.from / 7) * 100}% + ${s.cutStart ? 0 : 2}px)`,
+                          width: `calc(${((s.to - s.from + 1) / 7) * 100}% - ${(s.cutStart ? 0 : 2) + (s.cutEnd ? 0 : 2)}px)`,
+                          backgroundColor: color,
+                          color: inkOn(color),
+                          borderRadius: `${s.cutStart ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutStart ? 0 : 4}px`,
+                          textAlign: span ? 'center' : 'left',
+                        }}
+                      >
+                        {!span && it.start_time && <span className="hidden font-normal opacity-80 md:inline">{it.start_time} </span>}
+                        {it.emoji && `${it.emoji} `}
+                        {it.title}
+                      </span>
                     )
                   })}
+                  {hidden.map((n, i) =>
+                    n > 0 ? (
+                      <span
+                        key={i}
+                        className="pointer-events-none absolute text-center text-[10px] font-bold leading-[15px] text-stone-500"
+                        style={{
+                          top: HEAD + room[i] * LANE,
+                          left: `${(i / 7) * 100}%`,
+                          width: `${100 / 7}%`,
+                        }}
+                      >
+                        +{n}
+                      </span>
+                    ) : null,
+                  )}
                 </div>
-                {shown.map((s) => {
-                  const it = s.item
-                  const color = eventColor(it, byId, typesById)
-                  const span = s.to > s.from
-                  const outside = week.slice(s.from, s.to + 1).every((d) => d.slice(0, 7) !== month.slice(0, 7))
-                  return (
-                    <span
-                      key={`${it.id}-${s.from}`}
-                      className={`pointer-events-none absolute truncate px-1 text-[10px] font-semibold leading-[15px] md:text-[11px] ${outside ? 'opacity-50' : ''}`}
-                      style={{
-                        top: HEAD + s.lane * LANE,
-                        height: LANE - 2,
-                        left: `calc(${(s.from / 7) * 100}% + ${s.cutStart ? 0 : 2}px)`,
-                        width: `calc(${((s.to - s.from + 1) / 7) * 100}% - ${(s.cutStart ? 0 : 2) + (s.cutEnd ? 0 : 2)}px)`,
-                        backgroundColor: color,
-                        color: inkOn(color),
-                        borderRadius: `${s.cutStart ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutStart ? 0 : 4}px`,
-                        textAlign: span ? 'center' : 'left',
-                      }}
-                    >
-                      {!span && it.start_time && <span className="hidden font-normal opacity-80 md:inline">{it.start_time} </span>}
-                      {it.emoji && `${it.emoji} `}
-                      {it.title}
-                    </span>
-                  )
-                })}
-                {hidden.map((n, i) =>
-                  n > 0 ? (
-                    <span
-                      key={i}
-                      className="pointer-events-none absolute text-center text-[10px] font-bold leading-[15px] text-stone-500"
-                      style={{ top: HEAD + room[i] * LANE, left: `${(i / 7) * 100}%`, width: `${100 / 7}%` }}
-                    >
-                      +{n}
-                    </span>
-                  ) : null,
-                )}
               </div>
             )
           })}
@@ -245,14 +303,12 @@ export function CalendarPage() {
       {day && !editing && (
         <BottomSheet open onClose={() => setDay(null)} title={day === today ? 'Hoy' : capital(fmt(day, { weekday: 'long', day: 'numeric', month: 'long' }))}>
           <div className="flex flex-col gap-3 pb-2">
-            <DayAgenda
-              title=""
-              events={on(day)}
-              byId={byId}
-              typesById={typesById}
-              onOpen={setEditing}
-            />
-            <button type="button" onClick={() => setEditing('new')} className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-3 font-semibold text-white active:scale-[0.98]">
+            <DayAgenda title="" events={on(day)} byId={byId} typesById={typesById} onOpen={setEditing} />
+            <button
+              type="button"
+              onClick={() => setEditing('new')}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 py-3 font-semibold text-white active:scale-[0.98]"
+            >
               <Plus className="size-5" /> Añadir este día
             </button>
           </div>
@@ -326,9 +382,13 @@ export function DayAgenda({
             </span>
           </span>
           <span className="flex -space-x-2">
-            {e.member_ids.map((id) => byId.get(id)).filter(Boolean).slice(0, 3).map((m) => (
-              <Avatar key={m!.id} member={m!} size="sm" className="ring-2 ring-white" />
-            ))}
+            {e.member_ids
+              .map((id) => byId.get(id))
+              .filter(Boolean)
+              .slice(0, 3)
+              .map((m) => (
+                <Avatar key={m!.id} member={m!} size="sm" className="ring-2 ring-white" />
+              ))}
           </span>
         </button>
       ))}
@@ -364,7 +424,7 @@ function EventSheet({
           start_date: defaultDay,
           start_time: '17:00',
           end_date: null,
-          end_time: null,
+          end_time: '18:00',
           repeat_kind: 'none',
           repeat_until: null,
           member_ids: defaultMember ? [defaultMember] : [],
@@ -376,11 +436,30 @@ function EventSheet({
   const save = useSaveEvent(householdId)
   const del = useDeleteEvent(householdId)
   const allDay = d.start_time === null
+  const [wheel, setWheel] = useState<'start' | 'end' | null>(null)
   const typeNamed = (name: string) => types.find((t) => t.name.toLowerCase() === name)?.id ?? null
   const templates = [
-    { label: '💼 Jornada laboral', title: 'Trabajo', type: 'trabajo', start: '09:00', end: '17:00' },
-    { label: '🏫 Cole', title: 'Cole', type: 'colegio', start: '09:00', end: '14:00' },
-    { label: '🌙 Turno de noche', title: 'Turno de noche', type: 'trabajo', start: '22:00', end: '06:00' },
+    {
+      label: '💼 Jornada laboral',
+      title: 'Trabajo',
+      type: 'trabajo',
+      start: '09:00',
+      end: '17:00',
+    },
+    {
+      label: '🏫 Cole',
+      title: 'Cole',
+      type: 'colegio',
+      start: '09:00',
+      end: '14:00',
+    },
+    {
+      label: '🌙 Turno de noche',
+      title: 'Turno de noche',
+      type: 'trabajo',
+      start: '22:00',
+      end: '06:00',
+    },
   ]
 
   function submit(e: FormEvent) {
@@ -427,6 +506,120 @@ function EventSheet({
           maxLength={120}
           className={`${input} py-2.5 text-lg`}
         />
+        {/* Cuándo: como en el reloj del móvil, la hora se elige con una ruleta */}
+        <div className="flex flex-col rounded-2xl bg-stone-50 ring-1 ring-stone-200">
+          <label className="flex items-center gap-3 px-4 py-3">
+            <Clock className="size-5 text-stone-400" />
+            <span className="flex-1 font-medium">Todo el día</span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={allDay}
+              onChange={(e) => {
+                setWheel(null)
+                setD({
+                  ...d,
+                  start_time: e.target.checked ? null : '17:00',
+                  end_time: e.target.checked ? null : '18:00',
+                })
+              }}
+              className="peer sr-only"
+            />
+            <span
+              className="relative h-7 w-12 rounded-full bg-stone-300 transition peer-checked:bg-brand-700 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 after:absolute after:left-0.5 after:top-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"
+              aria-hidden
+            />
+          </label>
+          <div className="flex items-center gap-2 border-t border-stone-200 py-1 pl-12 pr-2">
+            <DateField
+              value={d.start_date}
+              onChange={(v) =>
+                setD({
+                  ...d,
+                  start_date: v,
+                  end_date: d.end_date && d.end_date < v ? null : d.end_date,
+                })
+              }
+              label="Fecha"
+            />
+            {!allDay && <TimeButton value={d.start_time!} open={wheel === 'start'} onClick={() => setWheel(wheel === 'start' ? null : 'start')} label="Empieza" />}
+          </div>
+          {!allDay && wheel === 'start' && (
+            <div className="px-4 pb-2">
+              <TimeWheel
+                value={d.start_time!}
+                onChange={(t) =>
+                  setD({
+                    ...d,
+                    start_time: t,
+                    end_time: d.end_time ? addMinutes(t, minutesBetween(d.start_time!, d.end_time)) : null,
+                  })
+                }
+              />
+            </div>
+          )}
+          {!allDay ? (
+            <>
+              <div className="flex items-center gap-2 border-t border-stone-200 py-1 pl-12 pr-2">
+                <span className="flex-1 py-2 text-stone-500">Termina</span>
+                {d.end_time ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWheel(null)
+                        setD({ ...d, end_time: null })
+                      }}
+                      className="rounded-full px-2 py-1 text-xs text-stone-400 hover:bg-stone-100"
+                    >
+                      Sin hora de fin
+                    </button>
+                    <TimeButton value={d.end_time} open={wheel === 'end'} onClick={() => setWheel(wheel === 'end' ? null : 'end')} label="Termina" />
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setD({ ...d, end_time: addMinutes(d.start_time!, 60) })
+                      setWheel('end')
+                    }}
+                    className="rounded-xl px-3 py-2 font-medium text-brand-700 hover:bg-brand-50"
+                  >
+                    Añadir
+                  </button>
+                )}
+              </div>
+              {wheel === 'end' && d.end_time && (
+                <div className="px-4 pb-2">
+                  <TimeWheel value={d.end_time} onChange={(t) => setD({ ...d, end_time: t })} />
+                </div>
+              )}
+            </>
+          ) : (
+            d.repeat_kind === 'none' && (
+              <div className="flex items-center gap-2 border-t border-stone-200 py-1 pl-12 pr-2">
+                <span className="text-stone-500">Hasta</span>
+                {d.end_date ? (
+                  <>
+                    <DateField value={d.end_date} min={d.start_date} onChange={(v) => setD({ ...d, end_date: v })} label="Hasta" />
+                    <button type="button" onClick={() => setD({ ...d, end_date: null })} className="rounded-full px-2 py-1 text-xs text-stone-400 hover:bg-stone-100">
+                      Quitar
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setD({ ...d, end_date: addDays(d.start_date, 1) })}
+                    className="ml-auto rounded-xl px-3 py-2 font-medium text-brand-700 hover:bg-brand-50"
+                  >
+                    Varios días
+                  </button>
+                )}
+              </div>
+            )
+          )}
+        </div>
+
         <div className="flex gap-1 overflow-x-auto">
           {EMOJIS.map((e) => (
             <button
@@ -448,33 +641,6 @@ function EventSheet({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input type="date" value={d.start_date} onChange={(e) => e.target.value && setD({ ...d, start_date: e.target.value })} className={input} />
-          {!allDay && (
-            <>
-              <input type="time" value={d.start_time ?? ''} onChange={(e) => setD({ ...d, start_time: e.target.value || '09:00' })} className={input} aria-label="Empieza" />
-              <span className="text-stone-400">a</span>
-              <input type="time" value={d.end_time ?? ''} onChange={(e) => setD({ ...d, end_time: e.target.value || null })} className={input} aria-label="Termina" />
-            </>
-          )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allDay}
-              onChange={(e) => setD({ ...d, start_time: e.target.checked ? null : '17:00', end_time: null })}
-              className="size-4 accent-brand-600"
-            />
-            Todo el día
-          </label>
-        </div>
-        {allDay && d.repeat_kind === 'none' && (
-          <label className="flex items-center gap-2 text-sm text-stone-600">
-            Hasta el
-            <input type="date" min={d.start_date} value={d.end_date ?? ''} onChange={(e) => setD({ ...d, end_date: e.target.value || null })} className={input} />
-            <span className="text-xs text-stone-400">(opcional, para varios días)</span>
-          </label>
-        )}
-
         <div>
           <p className="mb-1.5 text-sm font-medium text-stone-600">¿Para quién?</p>
           <div className="flex flex-wrap gap-2">
@@ -487,7 +653,12 @@ function EventSheet({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setD({ ...d, member_ids: sel ? d.member_ids.filter((x) => x !== m.id) : [...d.member_ids, m.id] })}
+                  onClick={() =>
+                    setD({
+                      ...d,
+                      member_ids: sel ? d.member_ids.filter((x) => x !== m.id) : [...d.member_ids, m.id],
+                    })
+                  }
                   className={`${chip(sel)} flex items-center gap-1.5 !pl-1.5`}
                 >
                   <Avatar member={m} size="sm" /> {m.name}
@@ -504,7 +675,13 @@ function EventSheet({
               <button
                 key={k}
                 type="button"
-                onClick={() => setD({ ...d, repeat_kind: k, weekdays: k === 'weekly' && !d.weekdays.length ? [isoWeekday(d.start_date)] : d.weekdays })}
+                onClick={() =>
+                  setD({
+                    ...d,
+                    repeat_kind: k,
+                    weekdays: k === 'weekly' && !d.weekdays.length ? [isoWeekday(d.start_date)] : d.weekdays,
+                  })
+                }
                 className={chip(d.repeat_kind === k)}
               >
                 {REPEAT_LABEL[k]}
@@ -521,14 +698,23 @@ function EventSheet({
                     key={name}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setD({ ...d, weekdays: on ? d.weekdays.filter((x) => x !== n) : [...d.weekdays, n].sort() })}
+                    onClick={() =>
+                      setD({
+                        ...d,
+                        weekdays: on ? d.weekdays.filter((x) => x !== n) : [...d.weekdays, n].sort(),
+                      })
+                    }
                     className={`size-10 rounded-full font-semibold transition active:scale-90 ${on ? 'bg-brand-700 text-white' : 'bg-stone-100 text-stone-600'}`}
                   >
                     {name}
                   </button>
                 )
               })}
-              <button type="button" onClick={() => setD({ ...d, weekdays: [1, 2, 3, 4, 5] })} className="ml-1 rounded-full bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-600">
+              <button
+                type="button"
+                onClick={() => setD({ ...d, weekdays: [1, 2, 3, 4, 5] })}
+                className="ml-1 rounded-full bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-600"
+              >
                 L a V
               </button>
             </div>
@@ -563,17 +749,54 @@ function EventSheet({
           {event && (
             <button
               type="button"
-              onClick={() => confirm(event.repeat_kind === 'none' ? '¿Borrar este evento?' : '¿Borrar el evento y todas sus repeticiones?') && del.mutate(event.id, { onSuccess: onClose })}
+              onClick={() =>
+                confirm(event.repeat_kind === 'none' ? '¿Borrar este evento?' : '¿Borrar el evento y todas sus repeticiones?') && del.mutate(event.id, { onSuccess: onClose })
+              }
               className="rounded-xl px-4 py-3 font-semibold text-red-700 hover:bg-red-50"
             >
               Borrar
             </button>
           )}
-          <button type="submit" disabled={!d.title.trim() || save.isPending || (d.repeat_kind === 'weekly' && !d.weekdays.length)} className="flex-1 rounded-xl bg-brand-700 py-3 font-semibold text-white disabled:opacity-60">
+          <button
+            type="submit"
+            disabled={!d.title.trim() || save.isPending || (d.repeat_kind === 'weekly' && !d.weekdays.length)}
+            className="flex-1 rounded-xl bg-brand-700 py-3 font-semibold text-white disabled:opacity-60"
+          >
             Guardar
           </button>
         </div>
       </form>
     </BottomSheet>
+  )
+}
+
+/** Fecha que se lee como «viernes, 18 dic» y abre el calendario del móvil al tocarla. */
+function DateField({ value, onChange, min, label }: { value: Day; onChange: (v: Day) => void; min?: Day; label: string }) {
+  return (
+    <label className="relative flex-1 cursor-pointer rounded-xl px-2 py-2 font-medium hover:bg-stone-100">
+      {fmt(value, { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '')}
+      <input
+        type="date"
+        aria-label={label}
+        value={value}
+        min={min}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      />
+    </label>
+  )
+}
+
+function TimeButton({ value, open, onClick, label }: { value: string; open: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${label}: ${value}`}
+      aria-expanded={open}
+      className={`rounded-xl px-3 py-2 text-lg font-semibold tabular-nums transition ${open ? 'bg-brand-50 text-brand-800' : 'hover:bg-stone-100'}`}
+    >
+      {value}
+    </button>
   )
 }
