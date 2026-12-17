@@ -428,7 +428,8 @@ function EventSheet({
           repeat_kind: 'none',
           repeat_until: null,
           member_ids: defaultMember ? [defaultMember] : [],
-          remind_minutes: 60,
+          // Por defecto sin aviso: se elige solo cuando hace falta
+          remind_minutes: null,
           type_id: null,
           weekdays: [],
         },

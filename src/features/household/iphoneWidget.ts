@@ -9,6 +9,10 @@ const TOKEN = ${JSON.stringify(token)}
 const API = ${JSON.stringify(apiUrl)}
 const KEY = ${JSON.stringify(apiKey)}
 const APP = ${JSON.stringify(appUrl)}
+// Al tocar el widget se abre la app Familia instalada en la pantalla de inicio (no Safari).
+// Si en tu iPhone no la abre, cambia true por false y se abrirá en Safari.
+const ABRIR_APP_INSTALADA = true
+const OPEN = ABRIR_APP_INSTALADA ? APP.replace('https://', 'webapp://') : APP
 
 const kind = String(args.widgetParameter || 'agenda').toLowerCase().trim()
 const family = config.widgetFamily || 'large'
@@ -97,7 +101,7 @@ async function agenda(w) {
     t.lineLimit = 1
     w.addSpacer(4)
   }
-  w.url = APP + 'calendario'
+  w.url = OPEN + 'calendario'
 }
 
 async function compra(w) {
@@ -133,7 +137,7 @@ async function compra(w) {
     more.font = Font.systemFont(11)
     more.textColor = MUTED
   }
-  w.url = APP + (list.id ? 'listas/' + list.id : 'listas')
+  w.url = OPEN + (list.id ? 'listas/' + list.id : 'listas')
 }
 
 async function calendario(w) {
@@ -190,7 +194,7 @@ async function calendario(w) {
       cell.addSpacer()
     }
   }
-  w.url = APP + 'calendario'
+  w.url = OPEN + 'calendario'
 }
 
 async function lockScreen(w) {
@@ -202,7 +206,7 @@ async function lockScreen(w) {
     const d = w.addText(dayLabel(e.day, new Date()))
     d.font = Font.systemFont(11)
   }
-  w.url = APP + 'calendario'
+  w.url = OPEN + 'calendario'
 }
 
 const w = new ListWidget()

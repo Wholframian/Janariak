@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useRealtimeRefresh } from '@/lib/realtime'
 
 export interface FamilyMember {
   id: string
@@ -62,22 +62,5 @@ export function useArchiveFamilyMember(householdId: string | undefined) {
 
 /** Mantiene la familia al día en todos los móviles del hogar. */
 export function useFamilyRealtime(householdId: string | undefined) {
-  const qc = useQueryClient()
-  useEffect(() => {
-    if (!householdId) return
-    const refresh = () => {
-      qc.invalidateQueries({ queryKey: familyKey(householdId) })
-    }
-    const filter = `household_id=eq.${householdId}`
-    const channel = supabase
-      .channel(`family:${householdId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'family_members', filter }, refresh)
-      .subscribe()
-    const onVisible = () => document.visibilityState === 'visible' && refresh()
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      supabase.removeChannel(channel)
-    }
-  }, [householdId, qc])
+  useRealtimeRefresh('family', [{ table: 'family_members', filter: `household_id=eq.${householdId}` }], [familyKey(householdId), ['members', householdId]], !!householdId)
 }

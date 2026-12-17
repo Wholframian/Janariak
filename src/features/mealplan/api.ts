@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useRealtimeRefresh } from '@/lib/realtime'
 import type { Day } from '@/features/chores/recurrence'
 
 export type Slot = 'desayuno' | 'comida' | 'merienda' | 'cena'
@@ -26,6 +26,8 @@ export const useMealPlan = (hid: string | undefined, from: Day, to: Day) =>
   useQuery({
     queryKey: key(hid, from),
     enabled: !!hid,
+    // Al cambiar de semana se sigue viendo la anterior mientras llega la nueva
+    placeholderData: keepPreviousData,
     queryFn: async (): Promise<MealEntry[]> => {
       const { data, error } = await supabase
         .from('meal_plan')
@@ -40,19 +42,8 @@ export const useMealPlan = (hid: string | undefined, from: Day, to: Day) =>
   })
 
 export function useMealPlanRealtime(hid: string | undefined) {
-  const qc = useQueryClient()
-  useEffect(() => {
-    if (!hid) return
-    const refresh = () => qc.invalidateQueries({ queryKey: ['meal-plan', hid] })
-    const channel = supabase
-      .channel(`meal-plan:${hid}`)
-      // Sin filtro para recibir también los borrados; RLS limita lo que llega
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'meal_plan' }, refresh)
-      .subscribe()
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [hid, qc])
+  // Sin filtro para recibir también los borrados; RLS limita lo que llega
+  useRealtimeRefresh('meal-plan', [{ table: 'meal_plan' }], [['meal-plan', hid]], !!hid)
 }
 
 export function useAddMeal(hid: string | undefined) {

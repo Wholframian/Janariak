@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Plus } from 'lucide-react'
 import { createList, fetchLists } from './api'
 import { useProfile } from '@/features/household/api'
+import { useListsRealtime } from './hooks'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 
 const EMOJIS = ['🛒', '🥦', '🎉', '🏖️', '🍷', '🧹', '🎂', '🏕️']
@@ -11,6 +12,7 @@ const EMOJIS = ['🛒', '🥦', '🎉', '🏖️', '🍷', '🧹', '🎂', '🏕
 export function ListsPage() {
   const { data, isPending, error } = useQuery({ queryKey: ['lists'], queryFn: fetchLists })
   const profile = useProfile()
+  useListsRealtime(profile.data?.default_household_id ?? undefined)
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
