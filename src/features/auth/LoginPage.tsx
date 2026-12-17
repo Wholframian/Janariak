@@ -137,7 +137,7 @@ export function LoginPage() {
       <div className="flex flex-col items-center gap-3 text-center">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-16 drop-shadow-sm" />
         <h1 className="text-3xl font-bold tracking-tight">Familia</h1>
-        <p className="text-stone-600">Tareas, calendario, comidas y compra de toda la familia, en un solo sitio.</p>
+        <p className="text-stone-600">Calendario, comidas y compra de toda la familia, en un solo sitio.</p>
       </div>
 
       <form onSubmit={submit} className="flex flex-col gap-3">

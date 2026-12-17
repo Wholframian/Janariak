@@ -311,7 +311,7 @@ export function RecipesPage() {
             </button>
           ))}
 
-          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+          <div className="stagger grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
             {recipes.isPending
               ? Array.from({ length: 12 }, (_, i) => <RecipeCardSkeleton key={i} />)
               : shown.map((r) => <RecipeCard key={r.id} recipe={r} mine={!!profile && r.owner_id === profile.id} />)}

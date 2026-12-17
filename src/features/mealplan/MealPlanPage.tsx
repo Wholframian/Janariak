@@ -93,7 +93,7 @@ export function MealPlanPage() {
         </button>
       </div>
 
-      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-7">
+      <ul className="stagger grid gap-2 md:grid-cols-2 xl:grid-cols-7">
         {week.map((d) => (
           <li key={d} ref={d === today ? todayRef : undefined} className={`scroll-mt-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ${d === today ? 'ring-2 ring-brand-500' : 'ring-stone-200'} ${d < today ? 'opacity-70' : ''}`}>
             <p className="mb-2 text-sm font-bold">

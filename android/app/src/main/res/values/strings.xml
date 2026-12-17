@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Familia</string>
-    <string name="widget_tareas">Tareas de hoy</string>
     <string name="widget_compra">Compra</string>
     <string name="widget_agenda">Agenda</string>
     <string name="widget_calendario">Calendario</string>
