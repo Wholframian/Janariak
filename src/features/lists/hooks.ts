@@ -1,6 +1,5 @@
-import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
+import { useRealtimeRefresh } from '@/lib/realtime'
 import { addItem, deleteItem, fetchListItems, itemKey, setChecked, updateItem, type AddItemInput, type ListItem } from './api'
 
 export const listItemsKey = (listId: string) => ['list-items', listId] as const
@@ -10,24 +9,21 @@ export const useListItems = (listId: string) =>
 
 /** Mantiene la lista sincronizada entre dispositivos (Supabase Realtime). */
 export function useListRealtime(listId: string) {
-  const qc = useQueryClient()
-  useEffect(() => {
-    const refresh = () => {
-      qc.invalidateQueries({ queryKey: listItemsKey(listId) })
-      qc.invalidateQueries({ queryKey: ['lists'] })
-    }
-    const channel = supabase
-      .channel(`list:${listId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items', filter: `list_id=eq.${listId}` }, refresh)
-      .subscribe()
-    // Al volver a la app (p. ej. tras bloquear el móvil) refrescamos por si se perdió algún evento
-    const onVisible = () => document.visibilityState === 'visible' && refresh()
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      supabase.removeChannel(channel)
-    }
-  }, [listId, qc])
+  // Los borrados no se pueden filtrar en Realtime: llegan todos los de mis hogares
+  useRealtimeRefresh(
+    'list',
+    [
+      { table: 'list_items', filter: `list_id=eq.${listId}` },
+      { table: 'list_items', event: 'DELETE' },
+    ],
+    [listItemsKey(listId), ['lists']],
+  )
+}
+
+/** Resumen de las listas (pendientes de cada una) al día: lo que añaden o compran los demás. */
+export function useListsRealtime(householdId: string | undefined) {
+  // Sin filtro: RLS solo deja llegar lo de mis hogares (y así llegan también los borrados)
+  useRealtimeRefresh('lists', [{ table: 'list_items' }, { table: 'lists', filter: `household_id=eq.${householdId}` }], [['lists']], !!householdId)
 }
 
 /** Marcar o desmarcar como comprado, con respuesta inmediata en pantalla. */

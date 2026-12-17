@@ -1,7 +1,7 @@
 import type { Method } from '@/features/recipes/api'
-import { useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useRealtimeRefresh } from '@/lib/realtime'
 
 export interface PantryItem {
   id: string
@@ -46,21 +46,8 @@ export const usePantry = (householdId: string | undefined) =>
 
 /** La despensa es compartida: se refresca cuando otra persona del hogar cambia algo. */
 export function usePantryRealtime(householdId: string | undefined) {
-  const qc = useQueryClient()
-  useEffect(() => {
-    if (!householdId) return
-    const refresh = () => {
-      qc.invalidateQueries({ queryKey: pantryKey(householdId) })
-      qc.invalidateQueries({ queryKey: ['suggestions'] })
-    }
-    const channel = supabase
-      .channel(`pantry:${householdId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pantry_items', filter: `household_id=eq.${householdId}` }, refresh)
-      .subscribe()
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [householdId, qc])
+  // Sin filtro para recibir también los borrados (lo que se gasta al cocinar); RLS limita lo que llega
+  useRealtimeRefresh('pantry', [{ table: 'pantry_items' }], [pantryKey(householdId), ['suggestions']], !!householdId)
 }
 
 export interface Suggestion {

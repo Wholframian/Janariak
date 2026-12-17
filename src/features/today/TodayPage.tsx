@@ -4,6 +4,7 @@ import { ChefHat, ChevronRight, ListChecks, Sparkles } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { fetchLists } from '@/features/lists/api'
+import { useListsRealtime } from '@/features/lists/hooks'
 import { useFamily, useFamilyRealtime } from '@/features/family/api'
 import { toDay } from '@/features/chores/recurrence'
 import { byTime, useEvents, useEventsRealtime } from '@/features/calendar/api'
@@ -34,6 +35,7 @@ export function TodayPage() {
   useFamilyRealtime(hid)
   useEventsRealtime(hid)
   useMealPlanRealtime(hid)
+  useListsRealtime(hid)
 
   if (profile.isPending) return <FullScreenSpinner />
 

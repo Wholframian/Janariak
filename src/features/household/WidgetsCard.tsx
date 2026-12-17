@@ -160,7 +160,7 @@ function IphoneWidgets() {
       )}
       {make.error && <p className="text-sm text-red-700">No se pudo preparar: {make.error.message}</p>}
       <p className="text-xs text-stone-500">
-        En iPhone el widget muestra la información y al tocarlo abre Familia; para añadir o tachar se hace desde la app. Se actualiza solo cada pocos minutos. El código es personal: no lo compartas.
+        En iPhone el widget muestra la información y al tocarlo abre la app Familia instalada en la pantalla de inicio (si ya tenías el widget, copia el código otra vez y sustitúyelo en Scriptable). Para añadir o tachar se hace desde la app. Se actualiza solo cada pocos minutos. El código es personal: no lo compartas.
       </p>
     </div>
   )

@@ -35,6 +35,7 @@ export function LoginPage() {
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(initialAuthError ? translate(initialAuthError) : null)
@@ -70,7 +71,8 @@ export function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email: mail, password })
         if (error) return translate(error.message)
       } else if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email: mail, password })
+        // El nombre es el que verá la familia (avisos, listas, calendario); si no se pone, la parte del correo antes de la @
+        const { data, error } = await supabase.auth.signUp({ email: mail, password, options: name.trim() ? { data: { name: name.trim() } } : undefined })
         if (error) return translate(error.message)
         if (data.session) return
         // Sin sesión: o el correo ya tenía cuenta, o Supabase pide confirmar el correo.
@@ -172,6 +174,22 @@ export function LoginPage() {
           <p className="rounded-2xl bg-brand-50 p-4 text-sm text-brand-800">Elige la contraseña con la que entrarás a partir de ahora.</p>
         )}
 
+        {mode === 'signup' && (
+          <>
+            <label htmlFor="name" className="text-sm font-medium text-stone-700">
+              Tu nombre
+            </label>
+            <input
+              id="name"
+              autoComplete="given-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={40}
+              placeholder="Como te llama la familia"
+              className={inputClass}
+            />
+          </>
+        )}
         {mode !== 'code' && mode !== 'newPassword' && emailField}
         {(mode === 'login' || mode === 'signup' || mode === 'newPassword') && passwordField(mode !== 'login')}
         {mode === 'code' && (

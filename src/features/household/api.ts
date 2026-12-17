@@ -111,3 +111,16 @@ export async function switchHousehold(userId: string, householdId: string) {
   const { error } = await supabase.from('profiles').update({ default_household_id: householdId }).eq('id', userId)
   if (error) throw error
 }
+
+/** Cambiar el nombre del hogar (solo quien lo creó). */
+export async function renameHousehold(householdId: string, name: string) {
+  const { error } = await supabase.from('households').update({ name: name.trim() }).eq('id', householdId)
+  if (error) throw error
+}
+
+/** Salir de un hogar (si es el que estoy viendo, paso a otro de los míos). */
+export async function leaveHousehold(householdId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('leave_household', { p_household_id: householdId })
+  if (error) throw error
+  return data as string
+}

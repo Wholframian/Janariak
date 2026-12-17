@@ -348,14 +348,70 @@ begin
   assert public.accept_invite(current_setting('test.code')) = current_setting('test.ana_hid')::uuid, 'Bruno debería unirse';
   assert (select default_household_id from public.profiles where id = auth.uid()) = current_setting('test.ana_hid')::uuid,
          'al aceptar la invitación, Bruno pasa a usar el hogar de Ana';
-  assert (select count(*) from public.lists) = 2, 'Bruno debería ver su lista y la de Ana';
+  -- Su «Mi casa» del alta estaba sin usar: se borra al entrar en el de Ana
+  assert (select count(*) from public.household_members where user_id = auth.uid()) = 1, 'el hogar vacío de Bruno se borra';
+  assert (select count(*) from public.lists) = 1, 'Bruno debería ver la lista de Ana';
   assert (select count(*) from public.recipes where visibility <> 'public') = 1, 'Bruno debería ver la receta del hogar';
   assert (select count(*) from public.profiles) = 2, 'Bruno debería ver el perfil de Ana';
+  -- Volver a abrir el enlace siendo ya del hogar no da error ni gasta nada
+  assert public.accept_invite(current_setting('test.code')) = current_setting('test.ana_hid')::uuid, 'ya es del hogar';
+  begin
+    perform public.leave_household(current_setting('test.ana_hid')::uuid);
+    assert false, 'No se puede salir del único hogar';
+  exception when raise_exception then null;
+  end;
+end $$;
+
+-- 10b. Otra persona no puede usar una invitación ya usada; salir de un hogar ----
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000c', 'carla@test.local', '{"name":"Carla"}');
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000c'); end $$;
+do $$
+declare v_own uuid; v_code text;
+begin
   begin
     perform public.accept_invite(current_setting('test.code'));
     assert false, 'Una invitación no se puede usar dos veces';
   exception when raise_exception then null;
   end;
+  -- Carla usa su hogar (añade algo a su lista): al unirse al de Ana, el suyo se queda
+  select default_household_id into v_own from public.profiles where id = auth.uid();
+  perform public.add_list_item((select id from public.lists where household_id = v_own), null, 'Cosa rara de Carla', null, null, null);
+  -- Al comprarla se convierte en un producto propio de su hogar (y pasa a su despensa)
+  update public.list_items set is_checked = true where custom_name = 'Cosa rara de Carla';
+  assert exists (select 1 from public.ingredients where household_id = v_own), 'producto propio de Carla';
+  perform set_config('test.carla_hid', v_own::text, true);
+end $$;
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+declare v_code text;
+begin
+  insert into public.household_invites (household_id) values (current_setting('test.ana_hid')::uuid) returning code into v_code;
+  perform set_config('test.code2', v_code, true);
+end $$;
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000c'); end $$;
+do $$
+declare v_own uuid := current_setting('test.carla_hid')::uuid;
+begin
+  perform public.accept_invite(current_setting('test.code2'));
+  assert (select count(*) from public.household_members where user_id = auth.uid()) = 2, 'el hogar usado de Carla se queda';
+  -- Carla sale del de Ana: vuelve al suyo y deja de ver el de Ana
+  assert public.leave_household(current_setting('test.ana_hid')::uuid) = v_own, 'vuelve a su hogar';
+  assert (select default_household_id from public.profiles where id = auth.uid()) = v_own, 'su hogar activo es el suyo';
+  assert not exists (select 1 from public.lists where household_id = current_setting('test.ana_hid')::uuid), 'ya no ve las listas de Ana';
+end $$;
+reset role;
+do $$
+begin
+  assert exists (select 1 from public.family_members where household_id = current_setting('test.ana_hid')::uuid
+                  and user_id = '00000000-0000-0000-0000-00000000000c' and archived), 'su ficha de familia queda archivada';
+  -- Si Carla borra su cuenta, su hogar (con un producto propio en la lista) se borra sin error
+  delete from auth.users where id = '00000000-0000-0000-0000-00000000000c';
+  set constraints all immediate;
+  assert not exists (select 1 from public.households where id = current_setting('test.carla_hid')::uuid), 'hogar borrado con la cuenta';
 end $$;
 
 -- 11. Avisos al móvil ----------------------------------------------------
@@ -625,6 +681,15 @@ begin
   end;
 end $$;
 reset role;
+
+-- 18. El nombre puesto en «Familia» es el de la cuenta ---------------------
+reset role;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-00000000000a'); end $$;
+do $$
+begin
+  update public.family_members set name = 'Ana María' where user_id = auth.uid() and household_id = current_setting('test.ana_hid')::uuid;
+  assert (select display_name from public.profiles where id = auth.uid()) = 'Ana María', 'el perfil toma el nombre de la ficha';
+end $$;
 
 reset role;
 \echo 'OK: todas las pruebas de base de datos han pasado'

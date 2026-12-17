@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useRealtimeRefresh } from '@/lib/realtime'
 import type { Day } from '@/features/chores/recurrence'
 import type { EventRepeat, EventTiming } from './recurrence'
 import type { FamilyMember } from '@/features/family/api'
@@ -29,6 +29,8 @@ export const useEvents = (hid: string | undefined, from: Day, to: Day) =>
   useQuery({
     queryKey: ['events', hid, from, to],
     enabled: !!hid,
+    // Al cambiar de mes se sigue viendo el anterior mientras llega el nuevo (sin parpadeo)
+    placeholderData: keepPreviousData,
     queryFn: async (): Promise<FamilyEvent[]> => {
       const { data, error } = await supabase
         .from('events')
@@ -43,18 +45,8 @@ export const useEvents = (hid: string | undefined, from: Day, to: Day) =>
   })
 
 export function useEventsRealtime(hid: string | undefined) {
-  const qc = useQueryClient()
-  useEffect(() => {
-    if (!hid) return
-    const refresh = () => qc.invalidateQueries({ queryKey: ['events', hid] })
-    const channel = supabase
-      .channel(`events:${hid}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, refresh)
-      .subscribe()
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [hid, qc])
+  // Sin filtro para recibir también los borrados; RLS limita lo que llega
+  useRealtimeRefresh('events', [{ table: 'events' }, { table: 'event_types', filter: `household_id=eq.${hid}` }], [['events', hid], ['event_types', hid]], !!hid)
 }
 
 export function useSaveEvent(hid: string | undefined) {
@@ -66,7 +58,8 @@ export function useSaveEvent(hid: string | undefined) {
         title: draft.title.trim(),
         notes: draft.notes?.trim() || null,
         location: draft.location?.trim() || null,
-        end_date: draft.end_date && draft.end_date > draft.start_date ? draft.end_date : null,
+        // Solo los de todo el día que no se repiten pueden durar varios días (es lo que deja elegir la hoja)
+        end_date: !draft.start_time && draft.repeat_kind === 'none' && draft.end_date && draft.end_date > draft.start_date ? draft.end_date : null,
         end_time: draft.start_time ? draft.end_time : null,
         repeat_until: draft.repeat_kind === 'none' ? null : draft.repeat_until,
         weekdays: draft.repeat_kind === 'weekly' ? draft.weekdays : [],
