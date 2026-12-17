@@ -1,11 +1,24 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { ChefHat, House, ListChecks, LogOut, Package } from 'lucide-react'
+import { CalendarDays, ChefHat, House, ListChecks, ListTodo, LogOut, Package, Sun, UtensilsCrossed } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
+const isComidas = (p: string) => p.startsWith('/comidas') || p.startsWith('/recetas') || p.startsWith('/despensa')
+
+/** Barra inferior del móvil: Plan, Recetas y Despensa van juntas en «Comidas». */
 const tabs = [
-  { to: '/', label: 'Listas', icon: ListChecks, match: (p: string) => p === '/' || p.startsWith('/listas') },
+  { to: '/', label: 'Hoy', icon: Sun, match: (p: string) => p === '/' },
+  { to: '/tareas', label: 'Tareas', icon: ListTodo, match: (p: string) => p.startsWith('/tareas') },
+  { to: '/calendario', label: 'Calendario', icon: CalendarDays, match: (p: string) => p.startsWith('/calendario') },
+  { to: '/comidas', label: 'Comidas', icon: UtensilsCrossed, match: isComidas },
+  { to: '/listas', label: 'Compra', icon: ListChecks, match: (p: string) => p.startsWith('/listas') },
+]
+/** Menú lateral (tablet y ordenador): todo a la vista. */
+const sideTabs = [
+  ...tabs.slice(0, 3),
+  { to: '/comidas', label: 'Plan de comidas', icon: UtensilsCrossed, match: (p: string) => p.startsWith('/comidas') },
   { to: '/recetas', label: 'Recetas', icon: ChefHat, match: (p: string) => p.startsWith('/recetas') },
   { to: '/despensa', label: 'Despensa', icon: Package, match: (p: string) => p.startsWith('/despensa') },
+  tabs[4],
 ]
 const home = { to: '/hogar', label: 'Mi hogar', icon: House, match: (p: string) => p.startsWith('/hogar') }
 
@@ -29,7 +42,7 @@ export function AppLayout() {
         <div className="mb-4 px-3">
           <Logo />
         </div>
-        {[...tabs, home].map(({ to, label, icon: Icon, match }) => {
+        {[...sideTabs, home].map(({ to, label, icon: Icon, match }) => {
           const active = match(pathname)
           return (
             <NavLink
@@ -80,7 +93,7 @@ export function AppLayout() {
         </main>
 
         {/* Barra inferior en móvil */}
-        <nav className="grid grid-cols-3 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav className="grid grid-cols-5 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
           {tabs.map(({ to, label, icon: Icon, match }) => {
             const active = match(pathname)
             return (
@@ -89,7 +102,7 @@ export function AppLayout() {
                 to={to}
                 className={`flex flex-col items-center gap-0.5 py-2 text-xs font-medium transition active:scale-95 ${active ? 'text-brand-700' : 'text-stone-500'}`}
               >
-                <span className={`flex h-7 w-14 items-center justify-center rounded-full transition ${active ? 'bg-brand-100' : ''}`}>
+                <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? 'bg-brand-100' : ''}`}>
                   <Icon className="size-5" aria-hidden />
                 </span>
                 {label}

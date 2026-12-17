@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { ComidasNav } from '@/components/ComidasNav'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Blend, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
@@ -158,6 +159,7 @@ export function RecipesPage() {
 
   return (
     <section className="flex flex-col gap-4">
+      <ComidasNav />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">Recetas</h1>
         <button

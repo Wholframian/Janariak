@@ -39,7 +39,7 @@ export function PushCard() {
         <div className="flex flex-1 flex-col gap-0.5">
           <h2 className="font-semibold">Avisos en este dispositivo</h2>
           <p className="text-sm text-stone-600">
-            Te avisamos cuando alguien de tu hogar añade algo a una lista o lo marca como comprado.
+            Te avisamos cuando alguien de tu hogar añade algo a una lista o lo compra, de los eventos nuevos del calendario y antes de cada cita que tenga aviso.
           </p>
         </div>
         {(state === 'on' || state === 'off') && (

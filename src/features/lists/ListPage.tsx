@@ -168,7 +168,7 @@ export function ListPage() {
   return (
     <section className="flex flex-col gap-5">
       <div className="flex items-center gap-2">
-        <Link to="/" className="-ml-2 rounded-full p-2 text-stone-600 hover:bg-stone-200" aria-label="Volver a las listas">
+        <Link to="/listas" className="-ml-2 rounded-full p-2 text-stone-600 hover:bg-stone-200" aria-label="Volver a las listas">
           <ArrowLeft className="size-5" />
         </Link>
         <h1 className="truncate text-2xl font-bold">

@@ -1,7 +1,7 @@
 // Janariak · Edge Function `notify`
 // GET  → devuelve la clave pública VAPID (la app la necesita para suscribirse).
-// POST → la llama la base de datos (trigger de list_items) con un secreto compartido;
-//        envía un aviso Web Push al resto de miembros del hogar.
+// POST → la llama la base de datos con un secreto compartido: cambios en listas
+//        (aviso al resto del hogar) o avisos ya redactados (calendario, recordatorios).
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import webpush from 'npm:web-push@3.6.7'
 
@@ -30,11 +30,42 @@ export function listNames(names: string[]): string {
   return `${clean[0]}, ${clean[1]} y ${clean.length - 2} más`
 }
 
-interface Payload {
+interface ListPayload {
+  kind?: 'list'
   list_id: string
   actor: string
   action: 'added' | 'checked'
   names: string[]
+}
+
+/** Aviso ya redactado por la base de datos (calendario, recordatorios…). */
+interface GenericPayload {
+  kind: 'generic'
+  user_ids: string[]
+  title: string
+  body: string
+  url: string
+  tag: string
+}
+
+type Subscription = { id: string; endpoint: string; p256dh: string; auth: string }
+
+async function sendAll(subs: Subscription[], message: string) {
+  let sent = 0
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, message, { TTL: 60 * 60 })
+        sent++
+      } catch (e) {
+        const status = (e as { statusCode?: number }).statusCode
+        // El dispositivo ya no acepta avisos: se borra la suscripción
+        if (status === 404 || status === 410) await admin.from('push_subscriptions').delete().eq('id', s.id)
+        else console.error('push', status, (e as Error).message)
+      }
+    }),
+  )
+  return sent
 }
 
 Deno.serve(async (req) => {
@@ -47,7 +78,15 @@ Deno.serve(async (req) => {
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return json({ error: 'Faltan las claves VAPID' }, 500)
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
 
-  const p = (await req.json()) as Payload
+  const payload = (await req.json()) as ListPayload | GenericPayload
+  if (payload.kind === 'generic') {
+    if (!payload.user_ids?.length) return json({ sent: 0 })
+    const { data: subs } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth').in('user_id', payload.user_ids)
+    if (!subs?.length) return json({ sent: 0 })
+    const url = /^https?:/.test(payload.url) ? payload.url : `${APP_URL}${payload.url.replace(/^\//, '')}`
+    return json({ sent: await sendAll(subs, JSON.stringify({ title: payload.title, body: payload.body, tag: payload.tag, url })) })
+  }
+  const p = payload
   const { data: list } = await admin.from('lists').select('id, name, emoji, household_id').eq('id', p.list_id).single()
   if (!list) return json({ sent: 0 })
 
@@ -66,19 +105,5 @@ Deno.serve(async (req) => {
   const body = p.action === 'checked' ? `${who} ha comprado ${what}` : `${who} ha añadido ${what}`
   const message = JSON.stringify({ title, body, tag: `lista-${list.id}`, url: `${APP_URL}listas/${list.id}` })
 
-  let sent = 0
-  await Promise.all(
-    subs.map(async (s) => {
-      try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, message, { TTL: 60 * 60 })
-        sent++
-      } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode
-        // El dispositivo ya no acepta avisos: se borra la suscripción
-        if (status === 404 || status === 410) await admin.from('push_subscriptions').delete().eq('id', s.id)
-        else console.error('push', status, (e as Error).message)
-      }
-    }),
-  )
-  return json({ sent })
+  return json({ sent: await sendAll(subs, message) })
 })
