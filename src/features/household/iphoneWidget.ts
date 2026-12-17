@@ -2,17 +2,26 @@
  * Código del widget de iPhone para la app gratuita Scriptable.
  * Lleva dentro el token de este iPhone (solo sirve para los widgets y se puede revocar desde Mi hogar).
  */
-export function iphoneWidgetScript(token: string, apiUrl: string, apiKey: string, appUrl: string) {
+/** Cómo se abre Familia al tocar el widget. */
+export type WidgetOpen = 'app' | 'atajo' | 'safari'
+
+export function iphoneWidgetScript(token: string, apiUrl: string, apiKey: string, appUrl: string, open: WidgetOpen = 'atajo') {
   return `// Familia · widget para iPhone (Scriptable)
 // En el widget, pulsa «Parameter» y escribe: agenda, calendario o compra.
 const TOKEN = ${JSON.stringify(token)}
 const API = ${JSON.stringify(apiUrl)}
 const KEY = ${JSON.stringify(apiKey)}
 const APP = ${JSON.stringify(appUrl)}
-// Al tocar el widget se abre la app Familia instalada en la pantalla de inicio (no Safari).
-// Si en tu iPhone no la abre, cambia true por false y se abrirá en Safari.
-const ABRIR_APP_INSTALADA = true
-const OPEN = ABRIR_APP_INSTALADA ? APP.replace('https://', 'webapp://') : APP
+// Qué abre el widget al tocarlo:
+//   'atajo'  → el atajo «Familia» de la app Atajos, que abre la app Familia instalada (recomendado)
+//   'app'    → la app instalada directamente (webapp://; según la versión de iOS puede no funcionar)
+//   'safari' → la web en Safari
+const ABRIR = ${JSON.stringify(open)}
+const ATAJO = 'Familia'
+const openUrl = (path) =>
+  ABRIR === 'atajo' ? 'shortcuts://run-shortcut?name=' + encodeURIComponent(ATAJO)
+  : ABRIR === 'app' ? APP.replace('https://', 'webapp://') + path
+  : APP + path
 
 const kind = String(args.widgetParameter || 'agenda').toLowerCase().trim()
 const family = config.widgetFamily || 'large'
@@ -101,7 +110,7 @@ async function agenda(w) {
     t.lineLimit = 1
     w.addSpacer(4)
   }
-  w.url = OPEN + 'calendario'
+  w.url = openUrl('calendario')
 }
 
 async function compra(w) {
@@ -137,7 +146,7 @@ async function compra(w) {
     more.font = Font.systemFont(11)
     more.textColor = MUTED
   }
-  w.url = OPEN + (list.id ? 'listas/' + list.id : 'listas')
+  w.url = openUrl((list.id ? 'listas/' + list.id : 'listas'))
 }
 
 async function calendario(w) {
@@ -194,7 +203,7 @@ async function calendario(w) {
       cell.addSpacer()
     }
   }
-  w.url = OPEN + 'calendario'
+  w.url = openUrl('calendario')
 }
 
 async function lockScreen(w) {
@@ -206,7 +215,7 @@ async function lockScreen(w) {
     const d = w.addText(dayLabel(e.day, new Date()))
     d.font = Font.systemFont(11)
   }
-  w.url = OPEN + 'calendario'
+  w.url = openUrl('calendario')
 }
 
 const w = new ListWidget()

@@ -123,9 +123,12 @@ button, a, [role="tab"] {
   touch-action: manipulation;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-brand-600);
-  outline-offset: 2px;
+/* En la capa base: así los campos con su propio estilo de foco (outline-none) no salen con doble marco */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

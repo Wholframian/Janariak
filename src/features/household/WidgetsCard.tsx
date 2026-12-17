@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { Check, Copy, Download, LayoutGrid, Link2, Smartphone } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { iphoneWidgetScript } from './iphoneWidget'
+import { iphoneWidgetScript, type WidgetOpen } from './iphoneWidget'
 
 const SCRIPTABLE_URL = 'https://apps.apple.com/app/scriptable/id1405459188'
 const APK_URL = 'https://github.com/Wholframian/Janariak/releases/download/widgets-android/familia-widgets.apk'
@@ -103,16 +103,24 @@ const step = 'flex size-6 shrink-0 items-center justify-center rounded-full bg-s
 
 /** iPhone: el widget lo dibuja la app gratuita Scriptable con un código que lleva el token de este iPhone. */
 function IphoneWidgets() {
-  const [code, setCode] = useState<string | null>(null)
+  const [token, setToken] = useState<string | null>(null)
+  const [openWith, setOpenWith] = useState<WidgetOpen>('atajo')
   const [copied, setCopied] = useState(false)
   const make = useMutation({
     mutationFn: async () => {
       const { data, error } = await supabase.rpc('create_widget_token', { p_device: 'iPhone' })
       if (error) throw error
-      return iphoneWidgetScript(data as string, import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, `${location.origin}${import.meta.env.BASE_URL}`)
+      return data as string
     },
-    onSuccess: setCode,
+    onSuccess: setToken,
   })
+  const code = token
+    ? iphoneWidgetScript(token, import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, `${location.origin}${import.meta.env.BASE_URL}`, openWith)
+    : null
+  const choose = (o: WidgetOpen) => {
+    setOpenWith(o)
+    setCopied(false)
+  }
   const copy = async () => {
     if (!code) return
     await navigator.clipboard.writeText(code)
@@ -141,6 +149,40 @@ function IphoneWidgets() {
           <span>
             Mantén pulsada la pantalla de inicio → «+» → Scriptable → elige el tamaño. Luego mantén pulsado el widget → Editar widget: en Script elige «Familia» y en Parameter escribe{' '}
             <b>agenda</b>, <b>calendario</b> o <b>compra</b>.
+          </span>
+        </li>
+        <li className="flex items-start gap-2">
+          <span className={step}>5</span>
+          <span className="flex flex-col gap-2">
+            <span>Al tocar el widget, abrir:</span>
+            <span className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['atajo', 'La app (con Atajos)'],
+                  ['app', 'La app (directo)'],
+                  ['safari', 'Safari'],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => choose(k)}
+                  aria-pressed={openWith === k}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${openWith === k ? 'bg-brand-700 text-white' : 'bg-stone-100 text-stone-700'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+            {openWith === 'atajo' && (
+              <span className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600 ring-1 ring-stone-200">
+                Una sola vez: abre la app <b>Atajos</b> → «+» → <b>Añadir acción</b> → busca <b>Abrir app</b> → toca «App» y elige <b>Familia</b> (la que
+                instalaste desde Safari). Llama al atajo exactamente <b>Familia</b>. Así, al tocar el widget se abre la app instalada, no Safari.
+              </span>
+            )}
+            {openWith === 'app' && (
+              <span className="text-xs text-stone-500">Abre la app instalada sin Atajos. Si en tu iPhone no hace nada o abre Safari, usa «La app (con Atajos)».</span>
+            )}
           </span>
         </li>
       </ol>

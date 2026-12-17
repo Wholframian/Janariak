@@ -38,13 +38,14 @@ export function BottomSheet({ open, onClose, title, children, tall }: Props) {
 
   // iPhone: el teclado no encoge la pantalla y tapaba la parte de abajo de la hoja
   // (campos, botón Guardar). Se mide lo que tapa y la hoja se sube por encima.
-  const [keyboard, setKeyboard] = useState({ inset: 0, height: 0 })
+  // La hoja ocupa exactamente la parte visible (encima del teclado), aunque iOS desplace la página.
+  const [keyboard, setKeyboard] = useState({ top: 0, height: 0 })
   useEffect(() => {
     const vv = window.visualViewport
     if (!open || !vv) return
     const update = () => {
-      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-      setKeyboard(inset > 80 ? { inset, height: vv.height } : { inset: 0, height: 0 })
+      const kb = window.innerHeight - vv.height > 80
+      setKeyboard(kb ? { top: vv.offsetTop, height: vv.height } : { top: 0, height: 0 })
     }
     update()
     vv.addEventListener('resize', update)
@@ -93,7 +94,7 @@ export function BottomSheet({ open, onClose, title, children, tall }: Props) {
   return (
     <div
       className="fixed inset-0 z-40 flex items-end justify-center md:items-center md:p-6"
-      style={keyboard.inset ? { bottom: keyboard.inset } : undefined}
+      style={keyboard.height ? { top: keyboard.top, height: keyboard.height, bottom: 'auto' } : undefined}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -110,7 +111,7 @@ export function BottomSheet({ open, onClose, title, children, tall }: Props) {
           closing ? 'sheet-out' : 'animate-sheet-up md:animate-pop-in'
         } ${tall ? 'h-[88dvh] md:h-[80dvh]' : 'max-h-[88dvh] md:max-h-[80dvh]'}`}
         style={{
-          ...(keyboard.inset ? { maxHeight: keyboard.height - 8, ...(tall ? { height: keyboard.height - 8 } : {}), paddingBottom: '0.5rem' } : {}),
+          ...(keyboard.height ? { maxHeight: keyboard.height - 8, ...(tall ? { height: keyboard.height - 8 } : {}), paddingBottom: '0.5rem' } : {}),
           ...(drag && !closing ? { transform: `translateY(${drag}px)` } : {}),
           ...(closing ? { '--drag': `${drag}px` } : {}),
           transition: dragging || closing ? 'none' : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
