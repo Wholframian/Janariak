@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Share2, UserPlus } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { appUrl } from '@/lib/supabase'
 import { PushCard } from '@/features/notifications/PushCard'
 import { FamilyCard } from '@/features/family/FamilyCard'
 import { WidgetsCard } from './WidgetsCard'
-import { createInvite, fetchHousehold, useProfile } from './api'
+import { createInvite, fetchHousehold, switchHousehold, useMyHouseholds, useProfile } from './api'
 
 export function HouseholdPage() {
   const profile = useProfile()
@@ -15,6 +15,12 @@ export function HouseholdPage() {
     queryKey: ['household', householdId],
     queryFn: () => fetchHousehold(householdId!),
     enabled: !!householdId,
+  })
+  const qc = useQueryClient()
+  const mine = useMyHouseholds(profile.data?.id)
+  const change = useMutation({
+    mutationFn: (id: string) => switchHousehold(profile.data!.id, id),
+    onSuccess: () => qc.invalidateQueries(),
   })
   const [link, setLink] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -39,6 +45,28 @@ export function HouseholdPage() {
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <h1 className="text-2xl font-bold">🏠 {household.data.name}</h1>
+      {(mine.data?.length ?? 0) > 1 && (
+        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-stone-500">Estás en varios hogares</h2>
+          <p className="mb-3 text-sm text-stone-600">Elige cuál quieres ver en la app: calendario, comidas, compra y familia son los de ese hogar.</p>
+          <div className="flex flex-wrap gap-2">
+            {mine.data!.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => h.id !== householdId && change.mutate(h.id)}
+                disabled={change.isPending}
+                aria-pressed={h.id === householdId}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition active:scale-95 ${h.id === householdId ? 'bg-brand-700 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'}`}
+              >
+                🏠 {h.name}
+                {h.people && <span className="ml-1 font-normal opacity-75">· {h.people}</span>}
+              </button>
+            ))}
+          </div>
+          {change.error && <p className="mt-2 text-sm text-red-700">No se pudo cambiar: {change.error.message}</p>}
+        </div>
+      )}
       <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-stone-500">Cuentas con acceso</h2>
         <ul className="flex flex-col gap-2">

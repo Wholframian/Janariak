@@ -27,13 +27,17 @@ export interface ListItem {
 
 const ITEM_SELECT =
   'id, list_id, ingredient_id, custom_name, category_id, quantity, unit_code, note, is_checked, checked_at, created_at, added_by, ingredient:ingredients(name, icon, category_id, default_unit)'
-
 /** Listas activas de los hogares del usuario, con el número de artículos pendientes. */
+/** Listas del hogar que estoy usando (si alguien está en varios hogares, solo las de ese). */
 export async function fetchLists(): Promise<ListSummary[]> {
-  const { data, error } = await supabase
+  const { data: auth } = await supabase.auth.getUser()
+  const { data: me } = auth.user ? await supabase.from('profiles').select('default_household_id').eq('id', auth.user.id).maybeSingle() : { data: null }
+  let query = supabase
     .from('lists')
     .select('id, household_id, name, emoji, is_default, list_items(count)')
     .is('archived_at', null)
+  if (me?.default_household_id) query = query.eq('household_id', me.default_household_id)
+  const { data, error } = await query
     .eq('list_items.is_checked', false)
     .order('is_default', { ascending: false })
     .order('created_at')
