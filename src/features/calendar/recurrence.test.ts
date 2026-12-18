@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fitWeek, isoWeek, layoutWeek, monthGrid, occursOn, startsOn, type EventTiming } from './recurrence'
+import { diffDays } from '@/features/chores/recurrence'
 
 const e = (p: Partial<EventTiming>): EventTiming => ({ start_date: '2027-01-05', end_date: null, repeat_kind: 'none', repeat_until: null, ...p })
 
@@ -81,5 +82,19 @@ describe('semana del año', () => {
     expect(isoWeek('2027-01-04')).toBe(1)
     expect(isoWeek('2026-01-01')).toBe(1)
     expect(isoWeek('2024-12-30')).toBe(1)
+  })
+})
+
+describe('eventos de varios días que cruzan de mes', () => {
+  it('Benidorm del 29 de marzo al 4 de abril llega hasta el domingo', () => {
+    const week = monthGrid('2027-04-01').slice(0, 7)
+    const e = { title: 'Benidorm', start_date: '2027-03-29', end_date: '2027-04-04', repeat_kind: 'none' as const, repeat_until: null, start_time: null }
+    const [seg] = layoutWeek([e], week)
+    expect([seg.from, seg.to, seg.cutEnd]).toEqual([0, 6, false])
+  })
+  it('diffDays entre meses de distinta longitud', () => {
+    expect(diffDays('2027-03-29', '2027-04-04')).toBe(6)
+    expect(diffDays('2027-01-31', '2027-03-01')).toBe(29)
+    expect(diffDays('2026-12-31', '2027-01-01')).toBe(1)
   })
 })
