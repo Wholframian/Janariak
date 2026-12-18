@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un día del mes: número y, debajo, los eventos como etiquetas de color (como en la app) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/day"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:background="@drawable/cal_cell_bg"
+    android:orientation="vertical"
+    android:paddingStart="1.5dp"
+    android:paddingTop="1.5dp"
+    android:paddingEnd="1.5dp">
+
+    <TextView
+        android:id="@+id/day_num"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="1dp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/ev1"
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:layout_marginBottom="1.5dp"
+        android:background="@drawable/cal_chip"
+        android:ellipsize="none"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="1dp"
+        android:singleLine="true"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/ev2"
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:layout_marginBottom="1.5dp"
+        android:background="@drawable/cal_chip"
+        android:ellipsize="none"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="1dp"
+        android:singleLine="true"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/ev3"
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:layout_marginBottom="1.5dp"
+        android:background="@drawable/cal_chip"
+        android:ellipsize="none"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="1dp"
+        android:singleLine="true"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/ev4"
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:layout_marginBottom="1.5dp"
+        android:background="@drawable/cal_chip"
+        android:ellipsize="none"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="1dp"
+        android:singleLine="true"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/ev5"
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:layout_marginBottom="1.5dp"
+        android:background="@drawable/cal_chip"
+        android:ellipsize="none"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="1dp"
+        android:singleLine="true"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/ev_more"
+        android:layout_width="match_parent"
+        android:layout_height="13dp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textColor="#78716C"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</LinearLayout>
