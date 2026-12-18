@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { CalendarDays, ChefHat, House, ListChecks, LogOut, Package, Sun, UtensilsCrossed } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { ComidasNav } from '@/components/ComidasNav'
 
 const isComidas = (p: string) => p.startsWith('/comidas') || p.startsWith('/recetas') || p.startsWith('/despensa')
 
@@ -54,6 +55,7 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const signOut = () => supabase.auth.signOut()
   const anim = usePageAnimation(pathname)
+  const tabIndex = tabs.findIndex((t) => t.match(pathname))
   const main = useRef<HTMLElement>(null)
   useEffect(() => {
     main.current?.scrollTo({ top: 0, behavior: 'instant' })
@@ -111,23 +113,36 @@ export function AppLayout() {
         </header>
 
         <main ref={main} className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-4 pb-4 md:px-8 md:pt-[max(env(safe-area-inset-top),1.5rem)]">
+          {/* Plan / Recetas / Despensa: el selector se queda quieto y solo cambia lo de debajo */}
+          {['/comidas', '/recetas', '/despensa'].includes(pathname) && (
+            <div className="mx-auto mb-4 w-full max-w-6xl md:hidden">
+              <ComidasNav />
+            </div>
+          )}
           <div key={pathname} className={`${anim} mx-auto w-full max-w-6xl`}>
             <Outlet />
           </div>
         </main>
 
         {/* Barra inferior en móvil */}
-        <nav className="grid grid-cols-4 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav className="relative grid grid-cols-4 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+          {/* Una sola píldora que se desliza hasta la pestaña activa */}
+          <span
+            className="pointer-events-none absolute left-0 top-0 w-1/4 transition-[transform,opacity] duration-[420ms] ease-[var(--ease-spring)]"
+            style={{ transform: `translateX(${Math.max(0, tabIndex) * 100}%)`, opacity: tabIndex < 0 ? 0 : 1 }}
+            aria-hidden
+          >
+            <span className="mx-auto mt-2 block h-7 w-14 rounded-full bg-brand-100" />
+          </span>
           {tabs.map(({ to, label, icon: Icon, match }) => {
             const active = match(pathname)
             return (
               <NavLink
                 key={to}
                 to={to}
-                className={`flex flex-col items-center gap-0.5 py-2 text-xs font-medium transition active:scale-95 ${active ? 'text-brand-700' : 'text-stone-500'}`}
+                className={`relative flex flex-col items-center gap-0.5 py-2 text-xs font-medium transition-[color,transform] duration-200 active:scale-95 ${active ? 'text-brand-700' : 'text-stone-500'}`}
               >
                 <span className="relative flex h-7 w-14 items-center justify-center">
-                  {active && <span className="tab-pill absolute inset-0 rounded-full bg-brand-100" aria-hidden />}
                   <Icon className={`relative size-5 ${active ? 'tab-icon' : ''}`} aria-hidden />
                 </span>
                 {label}

@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronDown, Plus, Search } from 'lucide-react'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { PageSkeleton } from '@/components/Skeleton'
 import { useCategories, type Category } from '@/features/catalog/api'
 import { useCatalog } from '@/features/catalog/useCatalogSearch'
 import { useMembers, useProfile, type HouseholdMember } from '@/features/household/api'
 import { fetchList, type CatalogIngredient, itemCategoryId, itemIcon, itemKey, itemName, type ListItem } from './api'
 import { useAddItem, useListItems, useListRealtime, useToggleItem } from './hooks'
+import { tick } from '@/lib/haptics'
+import { FlipGrid } from '@/components/FlipGrid'
 import { ItemTile } from './ItemTile'
 import { AddItemSheet } from './AddItemSheet'
 import { EditItemSheet } from './EditItemSheet'
@@ -133,6 +135,7 @@ export function ListPage() {
     return out
   }, [all, pendingKeys])
 
+  const recentKeys = useMemo(() => new Set(recent.map(itemKey)), [recent])
   const catalogGroups = useMemo(() => {
     const byCat = new Map<number, CatalogIngredient[]>()
     for (const ing of catalogData ?? []) {
@@ -144,7 +147,7 @@ export function ListPage() {
       .sort((a, b) => a.category.sort_order - b.category.sort_order)
   }, [catalogData, categories, pendingKeys])
 
-  if (list.isPending || items.isPending || categoriesPending) return <FullScreenSpinner />
+  if (list.isPending || items.isPending || categoriesPending) return <PageSkeleton variant="tiles" />
   if (list.error || items.error)
     return (
       <p role="alert" className="mt-8 text-center text-red-700">
@@ -185,7 +188,7 @@ export function ListPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+          <FlipGrid className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {pending.map((it) => (
               <ItemTile
                 key={it.id}
@@ -197,11 +200,16 @@ export function ListPage() {
                 color={colorOf(it)}
                 badge={isNew(it) ? 'Nuevo' : null}
                 variant="pending"
-                onTap={() => !it.id.startsWith('tmp-') && toggle.mutate({ id: it.id, checked: true })}
+                flipKey={itemKey(it)}
+                onTap={() => {
+                  if (it.id.startsWith('tmp-')) return
+                  tick()
+                  toggle.mutate({ id: it.id, checked: true })
+                }}
                 onLongPress={() => !it.id.startsWith('tmp-') && setEditing(it)}
               />
             ))}
-          </div>
+          </FlipGrid>
           {members.length > 1 && (
             <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-stone-500">
               {members.map((m) => (
@@ -218,11 +226,11 @@ export function ListPage() {
 
       {recent.length > 0 && (
         <Section id="recent" title="Utilizados recientemente" collapsed={collapsed.has('recent')} onToggle={toggleSection}>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+          <FlipGrid className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {recent.map((it) => (
-              <ItemTile key={it.id} icon={itemIcon(it)} name={itemName(it)} color={UNKNOWN_COLOR} variant="recent" onTap={() => readd(it)} />
+              <ItemTile key={it.id} flipKey={itemKey(it)} icon={itemIcon(it)} name={itemName(it)} color={UNKNOWN_COLOR} variant="recent" onTap={() => readd(it)} />
             ))}
-          </div>
+          </FlipGrid>
         </Section>
       )}
 
@@ -238,10 +246,11 @@ export function ListPage() {
           collapsed={!collapsed.has(`open:cat:${category.id}`)}
           onToggle={toggleSection}
         >
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+          <FlipGrid className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {ings.map((ing) => (
               <ItemTile
                 key={ing.id}
+                flipKey={recentKeys.has(ing.id) ? `cat:${ing.id}` : ing.id}
                 icon={ing.icon}
                 name={ing.name}
                 color={category.color}
@@ -254,7 +263,7 @@ export function ListPage() {
                 }
               />
             ))}
-          </div>
+          </FlipGrid>
         </Section>
       ))}
 

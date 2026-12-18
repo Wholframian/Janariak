@@ -1,13 +1,14 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { memo, useCallback, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { Bell, ChevronLeft, Clock, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useProfile } from '@/features/household/api'
 import { Avatar } from '@/features/family/Avatar'
 import { useFamily, type FamilyMember } from '@/features/family/api'
 import { addDays, isoWeekday, toDay, type Day } from '@/features/chores/recurrence'
 import { TimeWheel } from '@/components/WheelPicker'
 import { addMinutes, minutesBetween } from '@/lib/time'
+import { tick } from '@/lib/haptics'
 import { useTypes, type ItemType } from '@/features/family/types'
 import { TypePicker, TypesSheet } from '@/features/family/TypesSheet'
 import { fitWeek, isoWeek, layoutWeek, monthGrid, occursOn, REPEAT_LABEL, type EventRepeat } from './recurrence'
@@ -17,6 +18,8 @@ const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 const EMOJIS = ['', '🎂', '🩺', '🦷', '⚽', '🎹', '🏊', '🏫', '✈️', '🎉', '👵', '🍽️', '💼', '🐶', '🚗', '💇']
 const fmt = (d: Day, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-ES', o).format(new Date(`${d}T12:00`))
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const shift = (month: Day, n: number) => toDay(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + n, 1))
+const monthsApart = (a: Day, b: Day) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7))
 
 /** Texto blanco u oscuro según lo claro que sea el color de fondo. */
 const inkOn = (hex: string) => {
@@ -27,6 +30,98 @@ const inkOn = (hex: string) => {
 
 const HEAD = 22 // alto del número del día
 const LANE = 17 // alto de cada fila de eventos
+const SLIDE_MS = 320
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+/** Posición de la tira de meses (anterior · actual · siguiente) */
+const AT = { prev: '0%', current: '-33.3333%', next: '-66.6667%' }
+
+/**
+ * Deslizar de mes como en el calendario del móvil: la cuadrícula sigue al dedo, se ven los
+ * meses de al lado y al soltar se coloca sola. Los botones usan la misma animación.
+ */
+function useMonthSwipe(onCommit: (n: 1 | -1) => void) {
+  const track = useRef<HTMLDivElement>(null)
+  const g = useRef<{ x: number; y: number; t: number; axis: 'x' | 'y' | null; id: number; w: number } | null>(null)
+  const busy = useRef(false)
+  const suppressClick = useRef(false)
+
+  const place = (x: string, ms = 0) => {
+    const el = track.current
+    if (!el) return
+    el.style.transition = ms ? `transform ${ms}ms ${EASE}` : 'none'
+    el.style.transform = `translate3d(${x}, 0, 0)`
+  }
+
+  const settle = useCallback(
+    (n: 1 | -1 | 0, ms = SLIDE_MS) => {
+      const el = track.current
+      if (!el) return
+      busy.current = true
+      place(n === 1 ? AT.next : n === -1 ? AT.prev : AT.current, ms)
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        el.removeEventListener('transitionend', finish)
+        if (n) flushSync(() => onCommit(n))
+        // El mes nuevo ya está en el centro: se recoloca la tira sin animación, en el mismo fotograma
+        place(AT.current)
+        busy.current = false
+      }
+      el.addEventListener('transitionend', finish)
+      window.setTimeout(finish, ms + 80)
+    },
+    [onCommit],
+  )
+
+  const onPointerDown = (e: ReactPointerEvent) => {
+    if (e.pointerType === 'mouse' || busy.current) return
+    g.current = { x: e.clientX, y: e.clientY, t: performance.now(), axis: null, id: e.pointerId, w: track.current?.parentElement?.clientWidth ?? 1 }
+  }
+  const onPointerMove = (e: ReactPointerEvent) => {
+    const s = g.current
+    if (!s || s.id !== e.pointerId) return
+    const dx = e.clientX - s.x
+    const dy = e.clientY - s.y
+    if (!s.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+      s.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      if (s.axis === 'y') return
+      try {
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      } catch {
+        // sin captura sigue funcionando mientras el dedo esté encima
+      }
+    }
+    if (s.axis !== 'x') return
+    place(`calc(${AT.current} + ${dx}px)`)
+  }
+  const onPointerUp = (e: ReactPointerEvent) => {
+    const s = g.current
+    g.current = null
+    if (!s || s.axis !== 'x' || s.id !== e.pointerId) return
+    suppressClick.current = true
+    window.setTimeout(() => (suppressClick.current = false), 50)
+    const dx = e.clientX - s.x
+    const speed = Math.abs(dx) / Math.max(1, performance.now() - s.t)
+    const n = Math.abs(dx) > s.w * 0.22 || (Math.abs(dx) > 30 && speed > 0.45) ? (dx < 0 ? 1 : -1) : 0
+    if (n) tick()
+    // Lo que queda de recorrido va más rápido si el gesto fue rápido
+    settle(n, n ? Math.max(180, Math.min(SLIDE_MS, ((s.w - Math.abs(dx)) / Math.max(speed, 0.8)) * 1.4)) : 240)
+  }
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (suppressClick.current) {
+      e.stopPropagation()
+      e.preventDefault()
+    }
+  }
+
+  return {
+    track,
+    go: (n: 1 | -1) => !busy.current && settle(n),
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onClickCapture },
+  }
+}
 
 export function CalendarPage() {
   const profile = useProfile()
@@ -36,22 +131,24 @@ export function CalendarPage() {
   const [day, setDay] = useState<Day | null>(null)
   const [person, setPerson] = useState<string | null>(null)
   const [editing, setEditing] = useState<FamilyEvent | 'new' | null>(null)
-  const grid = monthGrid(month)
-  const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7))
+  const prev = shift(month, -1)
+  const next = shift(month, 1)
+  const prevGrid = monthGrid(prev)
+  const nextGrid = monthGrid(next)
   const family = useFamily(hid)
-  const events = useEvents(hid, grid[0], grid[grid.length - 1])
+  // Se cargan también los meses de al lado: al deslizar ya se ven con sus eventos
+  const events = useEvents(hid, prevGrid[0], nextGrid[nextGrid.length - 1])
   const types = useTypes('event_types', hid)
   useEventsRealtime(hid)
   const [typeFilter, setTypeFilter] = useState<string | null>(null)
   const [showTypes, setShowTypes] = useState(false)
   const [gridH, setGridH] = useState(0)
-  const [slide, setSlide] = useState('')
+  const [jump, setJump] = useState('')
   const [showWeeks, setShowWeeks] = useState(() => localStorage.getItem('calendario-semanas') === '1')
   const toggleWeeks = () => {
     localStorage.setItem('calendario-semanas', showWeeks ? '0' : '1')
     setShowWeeks(!showWeeks)
   }
-  const touch = useRef<{ x: number; y: number } | null>(null)
   const observer = useRef<ResizeObserver | null>(null)
   const measure = useCallback((el: HTMLDivElement | null) => {
     observer.current?.disconnect()
@@ -60,28 +157,36 @@ export function CalendarPage() {
     observer.current.observe(el)
   }, [])
 
+  const commit = useCallback((n: 1 | -1) => {
+    setJump('')
+    setMonth((m) => shift(m, n))
+  }, [])
+  const swipe = useMonthSwipe(commit)
+
   const members = useMemo(() => family.data ?? [], [family.data])
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   const typeList = useMemo(() => types.data ?? [], [types.data])
   const typesById = useMemo(() => new Map(typeList.map((t) => [t.id, t])), [typeList])
+  const visible = useMemo(
+    () => (events.data ?? []).filter((e) => (!person || e.member_ids.length === 0 || e.member_ids.includes(person)) && (!typeFilter || e.type_id === typeFilter)),
+    [events.data, person, typeFilter],
+  )
+  const openDay = useCallback((d: Day) => setDay(d), [])
 
-  if (profile.isPending || events.isPending) return <FullScreenSpinner />
   if (events.error) return <p className="mt-8 text-center text-red-700">No se pudo cargar el calendario: {events.error.message}</p>
 
-  const visible = (events.data ?? []).filter((e) => (!person || e.member_ids.length === 0 || e.member_ids.includes(person)) && (!typeFilter || e.type_id === typeFilter))
   const on = (d: Day) => visible.filter((e) => occursOn(e, d)).sort(byTime)
-  const capacity = Math.max(1, Math.floor((gridH / weeks.length - HEAD - 2) / LANE))
 
-  const shiftMonth = (n: number) => {
-    const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + n, 1)
-    setSlide(n > 0 ? 'month-next' : 'month-prev')
-    setMonth(toDay(d))
-  }
   const goToday = () => {
-    if (today.slice(0, 7) !== month.slice(0, 7)) setSlide(today > month ? 'month-next' : 'month-prev')
-    setMonth(today)
+    const n = monthsApart(month, today)
+    if (n === 1 || n === -1) return swipe.go(n)
+    if (n) {
+      setJump(n > 0 ? 'month-next' : 'month-prev')
+      setMonth(today)
+    }
   }
   const title = capital(fmt(month, { month: 'long' })) + ' ' + month.slice(0, 4)
+  const view = { today, visible, byId, typesById, gridH, showWeeks, selected: day, onDay: openDay }
 
   return (
     <section className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[30rem] flex-col gap-2 md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
@@ -97,10 +202,10 @@ export function CalendarPage() {
         >
           Hoy
         </button>
-        <button type="button" onClick={() => shiftMonth(-1)} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Mes anterior">
+        <button type="button" onClick={() => swipe.go(-1)} className="rounded-full p-2 text-stone-500 transition hover:bg-stone-100 active:scale-90" aria-label="Mes anterior">
           <ChevronLeft className="size-5" />
         </button>
-        <button type="button" onClick={() => shiftMonth(1)} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Mes siguiente">
+        <button type="button" onClick={() => swipe.go(1)} className="rounded-full p-2 text-stone-500 transition hover:bg-stone-100 active:scale-90" aria-label="Mes siguiente">
           <ChevronRight className="size-5" />
         </button>
         <button
@@ -167,23 +272,7 @@ export function CalendarPage() {
       </div>
 
       {/* Mes completo: en cada día, lo que hay (los de varios días, como una barra) */}
-      <div
-        className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden border-y border-stone-200 bg-white md:mx-0 md:rounded-2xl md:border md:shadow-sm"
-        onTouchStart={(ev) =>
-          (touch.current = {
-            x: ev.touches[0].clientX,
-            y: ev.touches[0].clientY,
-          })
-        }
-        onTouchEnd={(ev) => {
-          const t = touch.current
-          touch.current = null
-          if (!t) return
-          const dx = ev.changedTouches[0].clientX - t.x
-          const dy = ev.changedTouches[0].clientY - t.y
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1)
-        }}
-      >
+      <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden border-y border-stone-200 bg-white md:mx-0 md:rounded-2xl md:border md:shadow-sm">
         <div className="flex shrink-0 border-b border-stone-200 text-center text-[11px] font-semibold text-stone-400">
           {showWeeks && <span className="w-6 shrink-0 py-1 text-[10px] font-medium text-stone-300 md:w-8">S</span>}
           <div className="grid flex-1 grid-cols-7">
@@ -194,100 +283,14 @@ export function CalendarPage() {
             ))}
           </div>
         </div>
-        <div
-          ref={measure}
-          key={month.slice(0, 7)}
-          className={`grid min-h-0 flex-1 ${slide}`}
-          style={{
-            gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))`,
-          }}
-        >
-          {weeks.map((week) => {
-            const { shown, hidden, room } = fitWeek(layoutWeek(visible, week), 7, capacity)
-            return (
-              <div key={week[0]} className="flex border-b border-stone-100 last:border-b-0">
-                {showWeeks && (
-                  <span
-                    className="w-6 shrink-0 border-r border-stone-100 bg-stone-50 pt-1 text-center text-[10px] font-semibold tabular-nums text-stone-400 md:w-8"
-                    title={`Semana ${isoWeek(week[0])}`}
-                  >
-                    {isoWeek(week[0])}
-                  </span>
-                )}
-                <div className="relative flex-1">
-                  <div className="absolute inset-0 grid grid-cols-7">
-                    {week.map((d, i) => {
-                      const inMonth = d.slice(0, 7) === month.slice(0, 7)
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setDay(d)}
-                          aria-label={capital(
-                            fmt(d, {
-                              weekday: 'long',
-                              day: 'numeric',
-                              month: 'long',
-                            }),
-                          )}
-                          className={`flex flex-col items-center pt-0.5 transition hover:bg-stone-50 active:bg-stone-100 ${i ? 'border-l border-stone-100' : ''} ${inMonth ? '' : 'bg-stone-50/70'}`}
-                        >
-                          <span
-                            className={`flex size-[1.15rem] items-center justify-center rounded-full text-[11px] font-semibold leading-none ${
-                              d === today ? 'bg-brand-700 text-white' : inMonth ? 'text-stone-700' : 'text-stone-300'
-                            }`}
-                          >
-                            {Number(d.slice(8))}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {shown.map((s) => {
-                    const it = s.item
-                    const color = eventColor(it, byId, typesById)
-                    const span = s.to > s.from
-                    const outside = week.slice(s.from, s.to + 1).every((d) => d.slice(0, 7) !== month.slice(0, 7))
-                    return (
-                      <span
-                        key={`${it.id}-${s.from}`}
-                        className={`pointer-events-none absolute truncate px-1 text-[10px] font-semibold leading-[15px] md:text-[11px] ${outside ? 'opacity-50' : ''}`}
-                        style={{
-                          top: HEAD + s.lane * LANE,
-                          height: LANE - 2,
-                          left: `calc(${(s.from / 7) * 100}% + ${s.cutStart ? 0 : 2}px)`,
-                          width: `calc(${((s.to - s.from + 1) / 7) * 100}% - ${(s.cutStart ? 0 : 2) + (s.cutEnd ? 0 : 2)}px)`,
-                          backgroundColor: color,
-                          color: inkOn(color),
-                          borderRadius: `${s.cutStart ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutStart ? 0 : 4}px`,
-                          textAlign: span ? 'center' : 'left',
-                        }}
-                      >
-                        {!span && it.start_time && <span className="hidden font-normal opacity-80 md:inline">{it.start_time} </span>}
-                        {it.emoji && `${it.emoji} `}
-                        {it.title}
-                      </span>
-                    )
-                  })}
-                  {hidden.map((n, i) =>
-                    n > 0 ? (
-                      <span
-                        key={i}
-                        className="pointer-events-none absolute text-center text-[10px] font-bold leading-[15px] text-stone-500"
-                        style={{
-                          top: HEAD + room[i] * LANE,
-                          left: `${(i / 7) * 100}%`,
-                          width: `${100 / 7}%`,
-                        }}
-                      >
-                        +{n}
-                      </span>
-                    ) : null,
-                  )}
-                </div>
+        <div ref={measure} className="relative min-h-0 flex-1 touch-pan-y overflow-hidden" {...swipe.handlers}>
+          <div ref={swipe.track} className="flex h-full w-[300%] will-change-transform" style={{ transform: `translate3d(${AT.current}, 0, 0)` }}>
+            {[prev, month, next].map((m) => (
+              <div key={m.slice(0, 7)} className={`h-full w-1/3 shrink-0 ${m === month ? jump : ''}`} inert={m !== month}>
+                <MonthView month={m} {...view} />
               </div>
-            )
-          })}
+            ))}
+          </div>
         </div>
       </div>
 
@@ -303,7 +306,7 @@ export function CalendarPage() {
       {day && !editing && (
         <BottomSheet open onClose={() => setDay(null)} title={day === today ? 'Hoy' : capital(fmt(day, { weekday: 'long', day: 'numeric', month: 'long' }))}>
           <div className="flex flex-col gap-3 pb-2">
-            <DayAgenda title="" events={on(day)} byId={byId} typesById={typesById} onOpen={setEditing} />
+            <DayAgenda title="" events={on(day)} stagger byId={byId} typesById={typesById} onOpen={setEditing} />
             <button
               type="button"
               onClick={() => setEditing('new')}
@@ -330,6 +333,114 @@ export function CalendarPage() {
   )
 }
 
+/** Un mes de la cuadrícula. Se memoriza: al arrastrar no se vuelve a pintar nada. */
+const MonthView = memo(function MonthView({
+  month,
+  today,
+  visible,
+  byId,
+  typesById,
+  gridH,
+  showWeeks,
+  selected,
+  onDay,
+}: {
+  month: Day
+  today: Day
+  visible: FamilyEvent[]
+  byId: Map<string, FamilyMember>
+  typesById: Map<string, ItemType>
+  gridH: number
+  showWeeks: boolean
+  selected: Day | null
+  onDay: (d: Day) => void
+}) {
+  const grid = monthGrid(month)
+  const weeks = Array.from({ length: grid.length / 7 }, (_, i) => grid.slice(i * 7, i * 7 + 7))
+  const capacity = Math.max(1, Math.floor((gridH / weeks.length - HEAD - 2) / LANE))
+  const ym = month.slice(0, 7)
+
+  return (
+    <div className="grid h-full" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+      {weeks.map((week) => {
+        const { shown, hidden, room } = fitWeek(layoutWeek(visible, week), 7, capacity)
+        return (
+          <div key={week[0]} className="flex border-b border-stone-100 last:border-b-0">
+            {showWeeks && (
+              <span className="w-6 shrink-0 border-r border-stone-100 bg-stone-50 pt-1 text-center text-[10px] font-semibold tabular-nums text-stone-400 md:w-8" title={`Semana ${isoWeek(week[0])}`}>
+                {isoWeek(week[0])}
+              </span>
+            )}
+            <div className="relative flex-1">
+              <div className="absolute inset-0 grid grid-cols-7">
+                {week.map((d, i) => {
+                  const inMonth = d.slice(0, 7) === ym
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => onDay(d)}
+                      aria-label={capital(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}
+                      className={`flex flex-col items-center pt-0.5 transition-colors duration-150 hover:bg-stone-50 active:bg-stone-100 ${i ? 'border-l border-stone-100' : ''} ${
+                        selected === d ? '!bg-brand-50' : inMonth ? '' : 'bg-stone-50/70'
+                      }`}
+                    >
+                      <span
+                        className={`flex size-[1.15rem] items-center justify-center rounded-full text-[11px] font-semibold leading-none transition-colors ${
+                          d === today ? 'bg-brand-700 text-white' : selected === d ? 'bg-brand-100 text-brand-800' : inMonth ? 'text-stone-700' : 'text-stone-300'
+                        }`}
+                      >
+                        {Number(d.slice(8))}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              {shown.map((s) => {
+                const it = s.item
+                const color = eventColor(it, byId, typesById)
+                const span = s.to > s.from
+                const outside = week.slice(s.from, s.to + 1).every((d) => d.slice(0, 7) !== ym)
+                return (
+                  <span
+                    key={`${it.id}-${s.from}`}
+                    className={`event-bar pointer-events-none absolute truncate px-1 text-[10px] font-semibold leading-[15px] md:text-[11px] ${outside ? 'opacity-50' : ''}`}
+                    style={{
+                      top: HEAD + s.lane * LANE,
+                      height: LANE - 2,
+                      left: `calc(${(s.from / 7) * 100}% + ${s.cutStart ? 0 : 2}px)`,
+                      width: `calc(${((s.to - s.from + 1) / 7) * 100}% - ${(s.cutStart ? 0 : 2) + (s.cutEnd ? 0 : 2)}px)`,
+                      backgroundColor: color,
+                      color: inkOn(color),
+                      borderRadius: `${s.cutStart ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutEnd ? 0 : 4}px ${s.cutStart ? 0 : 4}px`,
+                      textAlign: span ? 'center' : 'left',
+                    }}
+                  >
+                    {!span && it.start_time && <span className="hidden font-normal opacity-80 md:inline">{it.start_time} </span>}
+                    {it.emoji && `${it.emoji} `}
+                    {it.title}
+                  </span>
+                )
+              })}
+              {hidden.map((n, i) =>
+                n > 0 ? (
+                  <span
+                    key={i}
+                    className="pointer-events-none absolute text-center text-[10px] font-bold leading-[15px] text-stone-500"
+                    style={{ top: HEAD + room[i] * LANE, left: `${(i / 7) * 100}%`, width: `${100 / 7}%` }}
+                  >
+                    +{n}
+                  </span>
+                ) : null,
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+})
+
 export function DayAgenda({
   title,
   events,
@@ -337,6 +448,7 @@ export function DayAgenda({
   typesById,
   onOpen,
   small,
+  stagger,
 }: {
   title: string
   events: FamilyEvent[]
@@ -344,9 +456,11 @@ export function DayAgenda({
   typesById?: Map<string, ItemType>
   onOpen?: (e: FamilyEvent) => void
   small?: boolean
+  /** Las filas entran una tras otra (al abrir el día) */
+  stagger?: boolean
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={`flex flex-col gap-1.5 ${stagger ? 'stagger' : ''}`}>
       {title && <h2 className={small ? 'text-sm font-semibold text-stone-600' : 'text-sm font-bold uppercase tracking-wide text-stone-500'}>{title}</h2>}
       {events.length === 0 && !small && <p className="rounded-2xl bg-white p-4 text-center text-sm text-stone-500 ring-1 ring-stone-200">Nada en el calendario</p>}
       {events.map((e) => (
@@ -354,7 +468,7 @@ export function DayAgenda({
           key={e.id}
           type="button"
           onClick={() => onOpen?.(e)}
-          className="flex items-center gap-3 overflow-hidden rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-stone-200 transition hover:bg-stone-50"
+          className="flex items-center gap-3 overflow-hidden rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-stone-200 transition hover:bg-stone-50 active:scale-[0.98]"
           style={{ borderLeft: `5px solid ${eventColor(e, byId, typesById)}` }}
         >
           <span className="w-12 shrink-0 text-sm font-semibold text-stone-600">

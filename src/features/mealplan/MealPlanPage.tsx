@@ -3,8 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChefHat, ChevronLeft, ChevronRight, Plus, Search, ShoppingCart, Trash2, X } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
-import { ComidasNav } from '@/components/ComidasNav'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { PageSkeleton } from '@/components/Skeleton'
 import { normalize } from '@/lib/search'
 import { useProfile } from '@/features/household/api'
 import { fetchRecipes, type RecipeSummary } from '@/features/recipes/api'
@@ -21,8 +20,18 @@ export function MealPlanPage() {
   const today = toDay(new Date())
   const [params, setParams] = useSearchParams()
   const [anchor, setAnchor] = useState<Day>(today)
+  const [slide, setSlide] = useState('')
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const goWeek = (to: Day) => {
+    if (to === anchor || weekDays(to)[0] === weekDays(anchor)[0]) return setAnchor(to)
+    setSlide(to > anchor ? 'month-next' : 'month-prev')
+    setAnchor(to)
+  }
   const week = weekDays(anchor)
   const plan = useMealPlan(hid, week[0], week[6])
+  // Semanas de al lado ya cargadas: al cambiar de semana aparecen sin esperar
+  useMealPlan(hid, addDays(week[0], -7), addDays(week[6], -7))
+  useMealPlan(hid, addDays(week[0], 7), addDays(week[6], 7))
   useMealPlanRealtime(hid)
   const add = useAddMeal(hid)
   const remove = useRemoveMeal(hid)
@@ -41,7 +50,7 @@ export function MealPlanPage() {
   const pending = params.get('receta') ? { id: params.get('receta')!, title: params.get('titulo') ?? 'Receta' } : null
   const clearPending = () => setParams({}, { replace: true })
 
-  if (profile.isPending || plan.isPending) return <FullScreenSpinner />
+  if (profile.isPending || plan.isPending) return <PageSkeleton variant="list" />
 
   const entries = plan.data ?? []
   const at = (d: Day, s: Slot) => entries.filter((e) => e.day === d && e.slot === s)
@@ -56,7 +65,6 @@ export function MealPlanPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <ComidasNav />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Plan de comidas</h1>
         <button
@@ -81,19 +89,32 @@ export function MealPlanPage() {
       )}
 
       <div className="flex items-center justify-between rounded-2xl bg-white px-2 py-1.5 shadow-sm ring-1 ring-stone-200">
-        <button type="button" onClick={() => setAnchor(addDays(anchor, -7))} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Semana anterior">
+        <button type="button" onClick={() => goWeek(addDays(anchor, -7))} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Semana anterior">
           <ChevronLeft className="size-5" />
         </button>
-        <button type="button" onClick={() => setAnchor(today)} className="text-sm font-semibold">
+        <button type="button" onClick={() => goWeek(today)} className="text-sm font-semibold">
           {dayName(week[0], { day: 'numeric', month: 'short' })} – {dayName(week[6], { day: 'numeric', month: 'short' })}
           {!week.includes(today) && <span className="ml-2 text-brand-700">Ir a hoy</span>}
         </button>
-        <button type="button" onClick={() => setAnchor(addDays(anchor, 7))} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Semana siguiente">
+        <button type="button" onClick={() => goWeek(addDays(anchor, 7))} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Semana siguiente">
           <ChevronRight className="size-5" />
         </button>
       </div>
 
-      <ul className="stagger grid gap-2 md:grid-cols-2 xl:grid-cols-7">
+      {/* Deslizar a los lados cambia de semana */}
+      <ul
+        key={week[0]}
+        className={`grid gap-2 md:grid-cols-2 xl:grid-cols-7 ${slide || 'stagger'}`}
+        onTouchStart={(ev) => (touch.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY })}
+        onTouchEnd={(ev) => {
+          const t = touch.current
+          touch.current = null
+          if (!t) return
+          const dx = ev.changedTouches[0].clientX - t.x
+          const dy = ev.changedTouches[0].clientY - t.y
+          if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) goWeek(addDays(anchor, dx < 0 ? 7 : -7))
+        }}
+      >
         {week.map((d) => (
           <li key={d} ref={d === today ? todayRef : undefined} className={`scroll-mt-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ${d === today ? 'ring-2 ring-brand-500' : 'ring-stone-200'} ${d < today ? 'opacity-70' : ''}`}>
             <p className="mb-2 text-sm font-bold">

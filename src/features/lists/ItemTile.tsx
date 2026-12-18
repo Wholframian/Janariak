@@ -13,10 +13,12 @@ interface Props {
   badge?: string | null
   onTap: () => void
   onLongPress?: () => void
+  /** Para animar el paso de una sección a otra (mismo valor en todas) */
+  flipKey?: string
 }
 
 /** Tarjeta cuadrada: icono o inicial grande, nombre y cantidad. */
-export function ItemTile({ icon, name, quantity, unit, note, color, variant, badge, onTap, onLongPress }: Props) {
+export function ItemTile({ icon, name, quantity, unit, note, color, variant, badge, onTap, onLongPress, flipKey }: Props) {
   const press = useLongPress(onTap, onLongPress ?? onTap)
   const amount = quantity != null ? `${formatQuantity(quantity, unit)}${unit && unit !== 'ud' ? ` ${unit}` : ''}` : null
 
@@ -31,6 +33,7 @@ export function ItemTile({ icon, name, quantity, unit, note, color, variant, bad
     <button
       type="button"
       {...press}
+      data-flip={flipKey}
       style={style}
       className={`relative flex aspect-square select-none flex-col items-center justify-center gap-1 rounded-2xl p-1.5 text-center transition active:scale-95 ${
         variant === 'recent' ? 'bg-white text-stone-700 ring-1 ring-stone-200' : 'shadow-sm'

@@ -5,7 +5,7 @@ import { ChevronRight, Plus } from 'lucide-react'
 import { createList, fetchLists } from './api'
 import { useProfile } from '@/features/household/api'
 import { useListsRealtime } from './hooks'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { PageSkeleton } from '@/components/Skeleton'
 
 const EMOJIS = ['🛒', '🥦', '🎉', '🏖️', '🍷', '🧹', '🎂', '🏕️']
 
@@ -27,7 +27,7 @@ export function ListsPage() {
     },
   })
 
-  if (isPending) return <FullScreenSpinner />
+  if (isPending) return <PageSkeleton variant="list" />
   if (error)
     return (
       <p role="alert" className="mt-8 text-center text-red-700">

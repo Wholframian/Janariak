@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ChefHat, ChevronRight, ListChecks, Sparkles } from 'lucide-react'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { PageSkeleton } from '@/components/Skeleton'
 import { useProfile } from '@/features/household/api'
 import { fetchLists } from '@/features/lists/api'
 import { useListsRealtime } from '@/features/lists/hooks'
@@ -37,7 +37,7 @@ export function TodayPage() {
   useMealPlanRealtime(hid)
   useListsRealtime(hid)
 
-  if (profile.isPending) return <FullScreenSpinner />
+  if (profile.isPending) return <PageSkeleton variant="cards" />
 
   const me = family.data?.find((m) => m.user_id === profile.data?.id)
   const firstName = (me?.name ?? profile.data?.display_name ?? '').split(' ')[0]

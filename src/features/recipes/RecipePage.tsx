@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChefHat, Clock, Copy, Gauge, Minus, Pencil, Plus, ShoppingCart, Trash2, Users, CalendarPlus } from 'lucide-react'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { PageSkeleton } from '@/components/Skeleton'
 import { useProfile } from '@/features/household/api'
 import { fetchLists } from '@/features/lists/api'
 import { formatQuantity } from '@/lib/units'
@@ -79,7 +79,7 @@ export function RecipePage() {
     },
   })
 
-  if (recipe.isPending) return <FullScreenSpinner />
+  if (recipe.isPending) return <PageSkeleton variant="detail" />
   if (recipe.error)
     return (
       <p role="alert" className="mt-8 text-center text-red-700">

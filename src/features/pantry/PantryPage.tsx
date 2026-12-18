@@ -3,8 +3,7 @@ import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChefHat, Plus, Search, ShoppingCart } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
-import { ComidasNav } from '@/components/ComidasNav'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { PageSkeleton } from '@/components/Skeleton'
 import { searchIngredients, useCategories, useUnits, type Category } from '@/features/catalog/api'
 import { CategoryChips } from '@/features/catalog/CategoryChips'
 import { useCatalogSearch } from '@/features/catalog/useCatalogSearch'
@@ -43,14 +42,13 @@ export function PantryPage() {
       .sort((a, b) => a.category.sort_order - b.category.sort_order)
   }, [pantry.data, categories])
 
-  if (!householdId || pantry.isPending || catsPending) return <FullScreenSpinner />
+  if (!householdId || pantry.isPending || catsPending) return <PageSkeleton variant="tiles" />
   if (pantry.error) return <p role="alert" className="mt-8 text-center text-red-700">No se pudo cargar la despensa: {pantry.error.message}</p>
 
   const count = pantry.data.length
 
   return (
     <section className="flex flex-col gap-5">
-      <ComidasNav />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Despensa</h1>
         <Link to="/recetas?ver=sugerencias" className="flex items-center gap-1 rounded-full bg-brand-100 px-3 py-2 text-sm font-semibold text-brand-800">
