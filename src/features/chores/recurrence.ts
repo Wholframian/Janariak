@@ -28,8 +28,14 @@ export function addDays(day: Day, n: number): Day {
 
 /** Días entre dos fechas (b - a), sin líos con el cambio de hora. */
 export function diffDays(a: Day, b: Day): number {
-  const ua = Date.UTC(...(a.split('-').map(Number) as [number, number, number]))
-  const ub = Date.UTC(...(b.split('-').map(Number) as [number, number, number]))
+  // Date.UTC cuenta los meses desde 0: con el mes tal cual (1-12) las fechas de meses
+  // distintos salían corridas (p. ej. del 29 de marzo al 4 de abril daba 5 días en vez de 6)
+  const utc = (d: Day) => {
+    const [y, m, dd] = d.split('-').map(Number)
+    return Date.UTC(y, m - 1, dd)
+  }
+  const ua = utc(a)
+  const ub = utc(b)
   return Math.round((ub - ua) / 86_400_000)
 }
 
