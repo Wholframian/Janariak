@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, LogOut, Pencil, Share2, UserPlus } from 'lucide-react'
-import { FullScreenSpinner } from '@/components/FullScreenSpinner'
+import { PageSkeleton } from '@/components/Skeleton'
 import { appUrl } from '@/lib/supabase'
 import { PushCard } from '@/features/notifications/PushCard'
 import { FamilyCard } from '@/features/family/FamilyCard'
@@ -57,7 +57,7 @@ export function HouseholdPage() {
     },
   })
 
-  if (profile.isPending || household.isPending) return <FullScreenSpinner />
+  if (profile.isPending || household.isPending) return <PageSkeleton variant="cards" />
   if (profile.error || household.error)
     return <p className="mt-8 text-center text-red-700">No se pudo cargar el hogar.</p>
 

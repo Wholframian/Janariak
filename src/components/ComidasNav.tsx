@@ -9,7 +9,7 @@ const LINKS = [
 /** En el móvil, Plan, Recetas y Despensa comparten la pestaña «Comidas». */
 export function ComidasNav() {
   return (
-    <nav className="-mb-1 flex gap-1.5 md:hidden" aria-label="Comidas">
+    <nav className="flex gap-1.5" aria-label="Comidas">
       {LINKS.map((l) => (
         <NavLink
           key={l.to}
