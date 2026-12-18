@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronDown, Plus, Search } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, ChevronDown, Plus, Search, Trash2 } from 'lucide-react'
 import { FullScreenSpinner } from '@/components/FullScreenSpinner'
 import { useCategories, type Category } from '@/features/catalog/api'
 import { useCatalog } from '@/features/catalog/useCatalogSearch'
 import { useMembers, useProfile, type HouseholdMember } from '@/features/household/api'
-import { fetchList, type CatalogIngredient, itemCategoryId, itemIcon, itemKey, itemName, type ListItem } from './api'
+import { deleteList, fetchList, type CatalogIngredient, itemCategoryId, itemIcon, itemKey, itemName, type ListItem } from './api'
 import { useAddItem, useListItems, useListRealtime, useToggleItem } from './hooks'
 import { ItemTile } from './ItemTile'
 import { AddItemSheet } from './AddItemSheet'
@@ -85,6 +85,15 @@ export function ListPage() {
   const { data: profile } = useProfile()
   const { data: members = [] } = useMembers(list.data?.household_id)
   useListRealtime(listId)
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const remove = useMutation({
+    mutationFn: () => deleteList(listId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['lists'] })
+      navigate('/listas', { replace: true })
+    },
+  })
 
   const toggle = useToggleItem(listId)
   const add = useAddItem(listId)
@@ -175,7 +184,21 @@ export function ListPage() {
           {list.data.emoji} {list.data.name}
         </h1>
         <Avatars members={members} me={me} />
+        {/* La lista principal no se borra: es la de los widgets y la que se crea con el hogar */}
+        {!list.data.is_default && (
+          <button
+            type="button"
+            onClick={() => confirm(`¿Borrar la lista «${list.data.name}»? Se borra para toda la familia.`) && remove.mutate()}
+            disabled={remove.isPending}
+            className={`${members.length ? '' : 'ml-auto'} rounded-full p-2 text-stone-400 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-50`}
+            aria-label="Borrar lista"
+            title="Borrar lista"
+          >
+            <Trash2 className="size-5" />
+          </button>
+        )}
       </div>
+      {remove.error && <p className="text-sm text-red-700">No se pudo borrar: {remove.error.message}</p>}
 
       {pending.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-stone-500 shadow-sm ring-1 ring-stone-200">
