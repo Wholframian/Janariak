@@ -53,11 +53,11 @@ object Api {
         rpc("widget_add_event", withToken(ctx, "p_title" to title, "p_date" to date, "p_time" to (time ?: "")))
     }
 
-    /** Descarga los eventos de la cuadrícula del mes que se está viendo en el widget de calendario. */
-    fun refreshCalendar(ctx: Context) {
-        val (from, to) = CalendarGrid.range(Store.calendarMonth(ctx))
+    /** Descarga los eventos de la cuadrícula de un mes (por defecto, el que se ve en el widget de calendario). */
+    fun refreshCalendar(ctx: Context, month: java.time.YearMonth = Store.calendarMonth(ctx)) {
+        val (from, to) = CalendarGrid.range(month)
         try {
-            Store.saveCalendar(ctx, rpc("widget_calendar", withToken(ctx, "p_from" to from.toString(), "p_to" to to.toString())))
+            Store.saveCalendar(ctx, month, rpc("widget_calendar", withToken(ctx, "p_from" to from.toString(), "p_to" to to.toString())))
             Store.saveError(ctx, null)
         } catch (e: NotLinked) {
             Store.saveError(ctx, e.message)

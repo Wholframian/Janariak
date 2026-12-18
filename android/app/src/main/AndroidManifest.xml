@@ -72,11 +72,6 @@
             android:windowSoftInputMode="stateVisible" />
 
         <service
-            android:name=".CalendarService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-        <service
             android:name=".RowsService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
