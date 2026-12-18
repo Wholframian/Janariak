@@ -55,11 +55,17 @@ export async function fetchLists(): Promise<ListSummary[]> {
 export async function fetchList(listId: string) {
   const { data, error } = await supabase
     .from('lists')
-    .select('id, household_id, name, emoji')
+    .select('id, household_id, name, emoji, is_default')
     .eq('id', listId)
     .single()
   if (error) throw error
-  return data as { id: string; household_id: string; name: string; emoji: string | null }
+  return data as { id: string; household_id: string; name: string; emoji: string | null; is_default: boolean }
+}
+
+/** Borrar una lista: deja de verse en todos los móviles (se archiva; lo comprado sigue en la despensa). */
+export async function deleteList(listId: string) {
+  const { error } = await supabase.from('lists').update({ archived_at: new Date().toISOString() }).eq('id', listId)
+  if (error) throw error
 }
 
 export async function createList(householdId: string, name: string, emoji: string | null) {
