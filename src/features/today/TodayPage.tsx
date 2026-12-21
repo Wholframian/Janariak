@@ -7,9 +7,8 @@ import { fetchLists } from '@/features/lists/api'
 import { useListsRealtime } from '@/features/lists/hooks'
 import { useFamily, useFamilyRealtime } from '@/features/family/api'
 import { toDay } from '@/features/chores/recurrence'
-import { byTime, useEvents, useEventsRealtime } from '@/features/calendar/api'
-import { occursOn } from '@/features/calendar/recurrence'
-import { DayAgenda } from '@/features/calendar/CalendarPage'
+import { useEventsRealtime } from '@/features/calendar/api'
+import { WeekView } from './WeekView'
 import { useTypes } from '@/features/family/types'
 import { SLOTS, useMealPlan, useMealPlanRealtime } from '@/features/mealplan/api'
 
@@ -29,7 +28,6 @@ export function TodayPage() {
   const today = toDay(new Date())
   const family = useFamily(hid)
   const lists = useQuery({ queryKey: ['lists'], queryFn: fetchLists })
-  const events = useEvents(hid, today, today)
   const meals = useMealPlan(hid, today, today)
   const eventTypes = useTypes('event_types', hid)
   useFamilyRealtime(hid)
@@ -44,8 +42,8 @@ export function TodayPage() {
   const pendingLists = (lists.data ?? []).filter((l) => l.pending > 0)
   const rawDate = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
   const date = rawDate.charAt(0).toUpperCase() + rawDate.slice(1)
-  const todayEvents = (events.data ?? []).filter((e) => occursOn(e, today)).sort(byTime)
   const byId = new Map((family.data ?? []).map((m) => [m.id, m]))
+  const typesById = new Map((eventTypes.data ?? []).map((x) => [x.id, x]))
   const todayMeals = meals.data ?? []
 
   return (
@@ -58,19 +56,9 @@ export function TodayPage() {
         </h1>
       </div>
 
-      <div className="stagger grid gap-4 md:grid-cols-2">
-        <div className={`${card} flex flex-col gap-2`}>
-          <Link to="/calendario" className="flex items-center justify-between">
-            <h2 className="font-bold">📅 Agenda de hoy</h2>
-            <ChevronRight className="size-4 text-stone-400" />
-          </Link>
-          {todayEvents.length === 0 ? (
-            <p className="text-sm text-stone-500">Nada en el calendario para hoy.</p>
-          ) : (
-            <DayAgenda title="" events={todayEvents} byId={byId} typesById={new Map((eventTypes.data ?? []).map((x) => [x.id, x]))} small />
-          )}
-        </div>
+      <WeekView hid={hid} today={today} byId={byId} typesById={typesById} />
 
+      <div className="stagger grid gap-4 md:grid-cols-2">
         <Link to="/comidas" className={`${card} flex flex-col gap-2 transition hover:ring-brand-500`}>
           <div className="flex items-center justify-between">
             <h2 className="font-bold">🍽️ Hoy comemos</h2>

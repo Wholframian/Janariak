@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { useSearchParams } from 'react-router'
 import { Bell, ChevronLeft, Clock, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
 import { useProfile } from '@/features/household/api'
@@ -127,8 +128,11 @@ export function CalendarPage() {
   const profile = useProfile()
   const hid = profile.data?.default_household_id ?? undefined
   const today = toDay(new Date())
-  const [month, setMonth] = useState<Day>(today)
-  const [day, setDay] = useState<Day | null>(null)
+  // Desde «Hoy» se llega con ?dia=AAAA-MM-DD: se abre ese mes con el día desplegado
+  const [params] = useSearchParams()
+  const asked = /^\d{4}-\d{2}-\d{2}$/.test(params.get('dia') ?? '') ? params.get('dia')! : null
+  const [month, setMonth] = useState<Day>(asked ?? today)
+  const [day, setDay] = useState<Day | null>(asked)
   const [person, setPerson] = useState<string | null>(null)
   const [editing, setEditing] = useState<FamilyEvent | 'new' | null>(null)
   const prev = shift(month, -1)
