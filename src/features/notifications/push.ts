@@ -29,14 +29,13 @@ async function vapidPublicKey(): Promise<string> {
   return data.publicKey
 }
 
-export async function enablePush(): Promise<void> {
-  const permission = await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Has bloqueado los avisos. Actívalos en los ajustes del navegador.')
-  const reg = await navigator.serviceWorker.ready
-  const key = await vapidPublicKey()
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToUint8Array(key) }))
+/** Quién activó los avisos en este dispositivo: así se distingue «los apagué yo» de «se han perdido». */
+const OWNER_KEY = 'avisos-activados-por'
+
+const subscribe = (reg: ServiceWorkerRegistration, key: string) =>
+  reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToUint8Array(key) })
+
+async function saveSubscription(sub: PushSubscription, userId: string) {
   const json = sub.toJSON()
   const { error } = await supabase.rpc('save_push_subscription', {
     p_endpoint: sub.endpoint,
@@ -45,12 +44,66 @@ export async function enablePush(): Promise<void> {
     p_user_agent: navigator.userAgent.slice(0, 200),
   })
   if (error) throw error
+  localStorage.setItem(OWNER_KEY, userId)
+}
+
+export async function enablePush(userId: string): Promise<void> {
+  const permission = await Notification.requestPermission()
+  if (permission !== 'granted') throw new Error('Has bloqueado los avisos. Actívalos en los ajustes del navegador.')
+  const reg = await navigator.serviceWorker.ready
+  const sub = (await reg.pushManager.getSubscription()) ?? (await subscribe(reg, await vapidPublicKey()))
+  await saveSubscription(sub, userId)
 }
 
 export async function disablePush(): Promise<void> {
+  localStorage.removeItem(OWNER_KEY)
   const reg = await navigator.serviceWorker.ready
   const sub = await reg.pushManager.getSubscription()
   if (!sub) return
   await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
   await sub.unsubscribe()
+}
+
+/**
+ * 'lost': estaban activados, se han perdido y hace falta que la persona pulse para recuperarlos.
+ * 'blocked': estaban activados y el permiso está ahora bloqueado; solo se arregla en los ajustes del móvil.
+ */
+export type PushHealth = 'ok' | 'lost' | 'blocked'
+
+/**
+ * Al abrir la app: el móvil puede anular la suscripción por su cuenta, sin avisar.
+ * Si la persona tenía los avisos activados, se renueva sola; si el navegador exige un toque, devuelve 'lost'.
+ * Un fallo de red lanza un error: no significa que los avisos se hayan perdido.
+ */
+export async function restorePush(userId: string): Promise<PushHealth> {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'ok'
+  const owner = localStorage.getItem(OWNER_KEY)
+  if (Notification.permission === 'denied') return owner === userId ? 'blocked' : 'ok'
+  const reg = await navigator.serviceWorker.ready
+  const sub = await reg.pushManager.getSubscription()
+  // Sin marca pero con suscripción: los activó antes de que existiera la marca
+  if (owner ? owner !== userId : !sub) return 'ok'
+
+  if (sub) {
+    const { data, error } = await supabase.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint).maybeSingle()
+    if (error) throw error
+    if (data) {
+      localStorage.setItem(OWNER_KEY, userId)
+      return 'ok'
+    }
+    // El servidor la borró porque el móvil ya no la aceptaba: hay que crear otra
+  }
+  localStorage.setItem(OWNER_KEY, userId)
+  if (Notification.permission !== 'granted') return 'lost'
+  // Primero la clave: si no hay conexión, no se toca nada
+  const key = await vapidPublicKey()
+  let fresh: PushSubscription
+  try {
+    await sub?.unsubscribe()
+    fresh = await subscribe(reg, key)
+  } catch {
+    return 'lost'
+  }
+  await saveSubscription(fresh, userId)
+  return 'ok'
 }
