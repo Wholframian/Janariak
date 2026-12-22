@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { CalendarDays, ChefHat, House, ListChecks, LogOut, Package, Sun, UtensilsCrossed } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { PushLostBanner } from '@/features/notifications/PushLostBanner'
 import { ComidasNav } from '@/components/ComidasNav'
 
 const isComidas = (p: string) => p.startsWith('/comidas') || p.startsWith('/recetas') || p.startsWith('/despensa')
@@ -113,6 +114,7 @@ export function AppLayout() {
         </header>
 
         <main ref={main} className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-4 pb-4 md:px-8 md:pt-[max(env(safe-area-inset-top),1.5rem)]">
+          <PushLostBanner />
           {/* Plan / Recetas / Despensa: el selector se queda quieto y solo cambia lo de debajo */}
           {['/comidas', '/recetas', '/despensa'].includes(pathname) && (
             <div className="mx-auto mb-4 w-full max-w-6xl md:hidden">

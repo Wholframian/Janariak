@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Bell, BellOff, Share } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { disablePush, enablePush, getPushState, type PushState } from './push'
+import { pushHealthKey, usePushHealth } from './usePushHealth'
 
 /** Tarjeta para activar los avisos en este dispositivo. */
 export function PushCard() {
+  const userId = useAuth().session?.user.id
+  const qc = useQueryClient()
+  const health = usePushHealth()
   const [state, setState] = useState<PushState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -12,14 +18,16 @@ export function PushCard() {
     getPushState()
       .then(setState)
       .catch(() => setState('unsupported'))
-  }, [])
+    // Se vuelve a leer cuando la app los ha renovado sola o desde el aviso de arriba
+  }, [health.data, health.dataUpdatedAt])
 
   const toggle = async () => {
     setBusy(true)
     setError(null)
     try {
       if (state === 'on') await disablePush()
-      else await enablePush()
+      else if (userId) await enablePush(userId)
+      qc.setQueryData([...pushHealthKey, userId], 'ok')
       setState(await getPushState())
     } catch (e) {
       setError((e as Error).message)
