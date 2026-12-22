@@ -17,7 +17,7 @@ export function PushLostBanner() {
 
   const busy = enable.isPending || dismiss.isPending
   return (
-    <div role="status" className="mx-auto mb-4 flex w-full max-w-6xl flex-col gap-3 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200">
+    <div role="status" className="mx-auto mb-4 mt-1 flex w-full max-w-6xl flex-col gap-3 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200">
       <div className="flex items-start gap-3">
         <BellOff className="mt-0.5 size-5 shrink-0" aria-hidden />
         <p className="text-sm">
