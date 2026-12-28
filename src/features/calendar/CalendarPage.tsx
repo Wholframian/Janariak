@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { Bell, ChevronLeft, Clock, ChevronRight, MapPin, Plus, Repeat, Settings2 } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
+import { EmojiPicker } from '@/components/EmojiPicker'
 import { useProfile } from '@/features/household/api'
 import { Avatar } from '@/features/family/Avatar'
 import { useFamily, type FamilyMember } from '@/features/family/api'
@@ -498,6 +499,7 @@ export function DayAgenda({
               {e.repeat_kind !== 'none' && <Repeat className="size-3 shrink-0" aria-label={REPEAT_LABEL[e.repeat_kind]} />}
               {e.remind_minutes !== null && <Bell className="size-3 shrink-0" aria-label="Con aviso" />}
             </span>
+            {e.notes && <span className="mt-1 block whitespace-pre-line text-sm text-stone-600 [overflow-wrap:anywhere]">{e.notes}</span>}
           </span>
           <span className="flex -space-x-2">
             {e.member_ids
@@ -555,6 +557,7 @@ function EventSheet({
   const save = useSaveEvent(householdId)
   const del = useDeleteEvent(householdId)
   const allDay = d.start_time === null
+  const [moreEmojis, setMoreEmojis] = useState(false)
   const [wheel, setWheel] = useState<'start' | 'end' | null>(null)
   const typeNamed = (name: string) => types.find((t) => t.name.toLowerCase() === name)?.id ?? null
   const templates = [
@@ -580,6 +583,9 @@ function EventSheet({
       end: '06:00',
     },
   ]
+
+  // Si el evento lleva un emoji que no está en la fila rápida, se enseña el primero
+  const quickEmojis = d.emoji && !EMOJIS.includes(d.emoji) ? ['', d.emoji, ...EMOJIS.slice(1)] : EMOJIS
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -739,19 +745,31 @@ function EventSheet({
           )}
         </div>
 
-        <div className="flex gap-1 overflow-x-auto">
-          {EMOJIS.map((e) => (
-            <button
-              key={e || 'ninguno'}
-              type="button"
-              onClick={() => setD({ ...d, emoji: e || null })}
-              className={`size-10 shrink-0 rounded-xl text-xl transition ${(d.emoji ?? '') === e ? 'bg-brand-100 ring-2 ring-brand-500' : 'hover:bg-stone-100'}`}
-              aria-label={e || 'Sin emoji'}
-            >
-              {e || <span className="text-sm text-stone-400">—</span>}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto p-0.5">
+            {quickEmojis.map((e) => (
+              <button
+                key={e || 'ninguno'}
+                type="button"
+                onClick={() => setD({ ...d, emoji: e || null })}
+                className={`size-10 shrink-0 rounded-xl text-xl transition ${(d.emoji ?? '') === e ? 'bg-brand-100 ring-2 ring-brand-500' : 'hover:bg-stone-100'}`}
+                aria-label={e || 'Sin emoji'}
+              >
+                {e || <span className="text-sm text-stone-400">—</span>}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMoreEmojis(!moreEmojis)}
+            aria-expanded={moreEmojis}
+            aria-label="Más emoticonos"
+            className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition active:scale-90 ${moreEmojis ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-600'}`}
+          >
+            <Plus className={`size-5 transition-transform ${moreEmojis ? 'rotate-45' : ''}`} />
+          </button>
         </div>
+        {moreEmojis && <EmojiPicker value={d.emoji ?? ''} onChange={(emoji) => setD((prev) => ({ ...prev, emoji }))} />}
 
         {types.length > 0 && (
           <div>

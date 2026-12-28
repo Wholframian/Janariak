@@ -1,14 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { ChevronLeft, Pencil, Plus } from 'lucide-react'
 import { BottomSheet } from '@/components/BottomSheet'
+import { EmojiPicker } from '@/components/EmojiPicker'
 import { FAMILY_COLORS } from './api'
 import { useArchiveType, useSaveType, useTypes, type ItemType, type TypeDraft, type TypeTable } from './types'
 
 const COLORS = [...FAMILY_COLORS, '#475569', '#0EA5E9', '#84CC16', '#F43F5E']
-const EMOJIS: Record<TypeTable, string[]> = {
-  chore_types: ['🧹', '🍳', '🧸', '🧺', '🐶', '📚', '🪴', '🛒', '🚗', '🔧', '🗑️', '🛁', '🍽️', '💊', '🏷️'],
-  event_types: ['💼', '🏫', '🩺', '⚽', '🏡', '🎂', '🎉', '✈️', '🌙', '🏥', '🎹', '🛒', '🚗', '💇', '📌'],
-}
+const DEFAULT_EMOJI: Record<TypeTable, string> = { chore_types: '🧹', event_types: '📌' }
 
 /** Ver, crear, cambiar y quitar tipos (nombre, emoji y color). */
 export function TypesSheet({ table, householdId, title, onClose }: { table: TypeTable; householdId: string; title: string; onClose: () => void }) {
@@ -16,11 +14,11 @@ export function TypesSheet({ table, householdId, title, onClose }: { table: Type
   const save = useSaveType(table, householdId)
   const archive = useArchiveType(table, householdId)
   const [editing, setEditing] = useState<ItemType | 'new' | null>(null)
-  const [draft, setDraft] = useState<TypeDraft>({ name: '', emoji: EMOJIS[table][0], color: COLORS[0] })
+  const [draft, setDraft] = useState<TypeDraft>({ name: '', emoji: DEFAULT_EMOJI[table], color: COLORS[0] })
 
   function open(t: ItemType | 'new') {
     setEditing(t)
-    setDraft(t === 'new' ? { name: '', emoji: EMOJIS[table][0], color: COLORS[(types.data?.length ?? 0) % COLORS.length] } : { name: t.name, emoji: t.emoji, color: t.color })
+    setDraft(t === 'new' ? { name: '', emoji: DEFAULT_EMOJI[table], color: COLORS[(types.data?.length ?? 0) % COLORS.length] } : { name: t.name, emoji: t.emoji, color: t.color })
   }
 
   function submit(e: FormEvent) {
@@ -69,18 +67,7 @@ export function TypesSheet({ table, householdId, title, onClose }: { table: Type
               className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2.5 text-lg outline-none focus:border-brand-500"
             />
           </div>
-          <div className="flex flex-wrap gap-1">
-            {EMOJIS[table].map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => setDraft({ ...draft, emoji: e })}
-                className={`size-10 rounded-xl text-xl transition active:scale-90 ${draft.emoji === e ? 'bg-brand-100 ring-2 ring-brand-500' : 'hover:bg-stone-100'}`}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
+          <EmojiPicker value={draft.emoji} onChange={(emoji) => setDraft((d) => ({ ...d, emoji }))} />
           <div className="flex flex-wrap gap-2">
             {COLORS.map((c) => (
               <button
