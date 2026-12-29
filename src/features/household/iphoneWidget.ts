@@ -3,25 +3,29 @@
  * Lleva dentro el token de este iPhone (solo sirve para los widgets y se puede revocar desde Mi hogar).
  */
 /** Cómo se abre Familia al tocar el widget. */
-export type WidgetOpen = 'app' | 'atajo' | 'safari'
+export type WidgetOpen = 'app' | 'scriptable' | 'safari'
 
-export function iphoneWidgetScript(token: string, apiUrl: string, apiKey: string, appUrl: string, open: WidgetOpen = 'atajo') {
+export function iphoneWidgetScript(token: string, apiUrl: string, apiKey: string, appUrl: string, open: WidgetOpen = 'app') {
   return `// Familia · widget para iPhone (Scriptable)
 // En el widget, pulsa «Parameter» y escribe: agenda, calendario o compra.
 const TOKEN = ${JSON.stringify(token)}
 const API = ${JSON.stringify(apiUrl)}
 const KEY = ${JSON.stringify(apiKey)}
 const APP = ${JSON.stringify(appUrl)}
-// Qué abre el widget al tocarlo:
-//   'atajo'  → el atajo «Familia» de la app Atajos, que abre la app Familia instalada (recomendado)
-//   'app'    → la app instalada directamente (webapp://; según la versión de iOS puede no funcionar)
-//   'safari' → la web en Safari
+// Qué abre el widget al tocarlo (puedes cambiarlo aquí o volver a copiar el código desde Mi hogar):
+//   'app'        → la app Familia instalada en la pantalla de inicio (enlace webapp://).
+//                  Apple no lo garantiza: si al tocar sale «dirección no válida» o no pasa nada, usa 'scriptable'.
+//   'scriptable' → Familia a pantalla completa dentro de Scriptable. Funciona siempre;
+//                  la primera vez hay que iniciar sesión ahí dentro.
+//   'safari'     → la web en Safari
 const ABRIR = ${JSON.stringify(open)}
-const ATAJO = 'Familia'
 const openUrl = (path) =>
-  ABRIR === 'atajo' ? 'shortcuts://run-shortcut?name=' + encodeURIComponent(ATAJO)
-  : ABRIR === 'app' ? APP.replace('https://', 'webapp://') + path
+  ABRIR === 'app' ? APP.replace('https://', 'webapp://') + path
+  : ABRIR === 'scriptable' ? 'scriptable:///run/' + encodeURIComponent(Script.name()) + '?abrir=' + encodeURIComponent(path)
   : APP + path
+
+// Al tocar el widget en modo 'scriptable' se abre Familia aquí mismo, a pantalla completa
+const OPENING = !config.runsInWidget && args.queryParameters && args.queryParameters.abrir !== undefined
 
 const kind = String(args.widgetParameter || 'agenda').toLowerCase().trim()
 const family = config.widgetFamily || 'large'
@@ -218,24 +222,30 @@ async function lockScreen(w) {
   w.url = openUrl('calendario')
 }
 
-const w = new ListWidget()
-w.backgroundColor = BG
-w.setPadding(12, 12, 12, 12)
-w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000)
-try {
-  if (family.startsWith('accessory')) await lockScreen(w)
-  else if (kind.startsWith('cal')) await calendario(w)
-  else if (kind.startsWith('comp')) await compra(w)
-  else await agenda(w)
-} catch (err) {
-  const t = w.addText('Familia: ' + err.message)
-  t.font = Font.systemFont(12)
-  t.textColor = MUTED
-}
-if (family !== 'small') w.addSpacer()
+if (OPENING) {
+  const web = new WebView()
+  await web.loadURL(APP + args.queryParameters.abrir)
+  await web.present(true)
+} else {
+  const w = new ListWidget()
+  w.backgroundColor = BG
+  w.setPadding(12, 12, 12, 12)
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000)
+  try {
+    if (family.startsWith('accessory')) await lockScreen(w)
+    else if (kind.startsWith('cal')) await calendario(w)
+    else if (kind.startsWith('comp')) await compra(w)
+    else await agenda(w)
+  } catch (err) {
+    const t = w.addText('Familia: ' + err.message)
+    t.font = Font.systemFont(12)
+    t.textColor = MUTED
+  }
+  if (family !== 'small') w.addSpacer()
 
-if (config.runsInWidget) Script.setWidget(w)
-else await w.presentLarge()
+  if (config.runsInWidget) Script.setWidget(w)
+  else await w.presentLarge()
+}
 Script.complete()
 `
 }
