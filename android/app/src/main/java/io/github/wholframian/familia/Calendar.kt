@@ -185,7 +185,9 @@ class CalendarioWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.cal_prev, broadcast(ctx, ACTION_PREV, id))
             v.setOnClickPendingIntent(R.id.cal_next, broadcast(ctx, ACTION_NEXT, id))
             v.setOnClickPendingIntent(R.id.cal_today, broadcast(ctx, ACTION_TODAY, id))
-            v.setOnClickPendingIntent(R.id.cal_head, broadcast(ctx, ACTION_TODAY, id))
+            // El nombre del mes abre Familia en el calendario
+            val open = Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.APP_URL + "calendario"))
+            v.setOnClickPendingIntent(R.id.cal_head, PendingIntent.getActivity(ctx, id * 10 + 9, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             v.setOnClickPendingIntent(R.id.cal_refresh, broadcast(ctx, ACTION_REFRESH, id))
             val add = Intent(ctx, AddEventActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (month != YearMonth.from(today)) add.putExtra(EXTRA_DAY, month.atDay(1).toString())
